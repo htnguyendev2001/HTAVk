@@ -16,6 +16,7 @@ service cloud.firestore {
 
     function isActiveTeacher() {
       return signedIn()
+        && request.auth.token.email_verified == true
         && exists(teacherPath(request.auth.uid))
         && get(teacherPath(request.auth.uid)).data.role == "TEACHER"
         && get(teacherPath(request.auth.uid)).data.status == "ACTIVE";
