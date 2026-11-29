@@ -151,6 +151,9 @@ class LearningPracticeActivity : AppCompatActivity() {
 
         attemptRepository = (application as HtavkApplication).examAttemptRepository
         lifecycleScope.launch {
+            runCatching { attemptRepository?.ensureStudentSession() }
+        }
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 (application as HtavkApplication).learningContentRepository.observeCatalog().collect { catalog ->
                     catalogQuestions = catalog.questions.associate { question ->
