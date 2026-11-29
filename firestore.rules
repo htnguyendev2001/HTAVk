@@ -208,6 +208,13 @@ service cloud.firestore {
       }
     }
 
+    // Recursive match is required for Firestore collection-group queries.
+    // Teacher inbox queries are allowed for active teachers; student queries
+    // must constrain owner_uid so every possible result belongs to the caller.
+    match /{path=**}/LEARNING_ATTEMPTS/{attemptId} {
+      allow list: if isActiveTeacher() || ownsResource();
+    }
+
     // Legacy device-ID-only documents have no trusted owner_uid and remain
     // teacher-readable only. They are never automatically claimed by a new UID.
     match /{document=**} {
