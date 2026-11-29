@@ -13,9 +13,9 @@ service cloud.firestore {
 
     function isActiveTeacher() {
       return signedIn()
-        && exists(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid))
-        && get(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid)).data.role == "TEACHER"
-        && get(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid)).data.status == "ACTIVE";
+        && exists(/databases/$(database)/documents/HTVATeachers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/HTVATeachers/$(request.auth.uid)).data.role == "TEACHER"
+        && get(/databases/$(database)/documents/HTVATeachers/$(request.auth.uid)).data.status == "ACTIVE";
     }
 
     function validStudentDocument(studentUid) {
@@ -23,7 +23,8 @@ service cloud.firestore {
         && request.resource.data.owner_uid == studentUid;
     }
 
-    match /HTVAData/STUDENTS/{studentUid} {
+    // UID document IDs are distinct from legacy UUID Device ID document IDs.
+    match /HTVAData/{studentUid} {
       allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
       allow create, update: if validStudentDocument(studentUid);
       allow delete: if false;
@@ -103,12 +104,11 @@ service cloud.firestore {
       }
     }
 
-    match /HTVAData/_SYSTEM/TEACHERS/{teacherUid} {
+    match /HTVATeachers/{teacherUid} {
       allow read: if signedIn() && request.auth.uid == teacherUid;
       allow write: if false;
     }
 
-    // Collection-group reads used by the teacher inbox are restricted to active teachers.
     match /{document=**}/ESSAY_SUBMISSIONS/{submissionId} {
       allow read: if isActiveTeacher();
     }
