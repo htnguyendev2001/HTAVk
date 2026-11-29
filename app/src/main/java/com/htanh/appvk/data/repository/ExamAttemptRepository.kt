@@ -193,7 +193,7 @@ class ExamAttemptRepository(
                 startedAtMillis = previous?.startedAtMillis ?: submittedAt,
                 submittedAtMillis = submittedAt,
                 status = "SUBMITTED",
-                syncStatus = if (firestore == null) "LOCAL_ONLY" else "PENDING",
+                syncStatus = if (firestore == null || firebaseAuth == null) "LOCAL_ONLY" else "PENDING",
                 maximumScore = result.maximumScore,
                 earnedScore = result.earnedAutomaticScore,
                 correctCount = result.correctCount,
@@ -205,31 +205,35 @@ class ExamAttemptRepository(
         )
 
         val database = firestore ?: return null
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
-        val batch = database.batch()
-        val attempt = root.collection(ATTEMPTS).document(attemptId)
-        answers.forEach { answer ->
-            val type = questionTypes[answer.questionId] ?: "MCQ"
-            val maxScore = questionScores[answer.questionId] ?: 0.0
-            batch.set(
-                attempt.collection(ANSWERS).document(answer.questionId),
-                hashMapOf(
-                    "question_id" to answer.questionId,
-                    "device_id" to deviceId,
-                    "question_type" to type,
-                    "selected_option_id" to answer.selectedOptionId,
-                    "essay_text" to answer.essayText,
-                    "maximum_score" to maxScore,
-                    "updated_at" to FieldValue.serverTimestamp()
-                )
-            )
-            if (type == "ESSAY") {
-                val hasAnswer = !answer.essayText.isNullOrBlank()
+        val authTask = ensureStudentUid() ?: return null
+        val task = authTask.continueWithTask { authResult ->
+            val ownerUid = authResult.result
+            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val batch = database.batch()
+            val attempt = root.collection(ATTEMPTS).document(attemptId)
+            answers.forEach { answer ->
+                val type = questionTypes[answer.questionId] ?: "MCQ"
+                val maxScore = questionScores[answer.questionId] ?: 0.0
                 batch.set(
-                    root.collection(ESSAY_SUBMISSIONS).document("${attemptId}_${answer.questionId}"),
+                    attempt.collection(ANSWERS).document(answer.questionId),
                     hashMapOf(
-                        "submission_id" to "${attemptId}_${answer.questionId}",
+                        "question_id" to answer.questionId,
+                        "owner_uid" to ownerUid,
+                        "device_id" to deviceId,
+                        "question_type" to type,
+                        "selected_option_id" to answer.selectedOptionId,
+                        "essay_text" to answer.essayText,
+                        "maximum_score" to maxScore,
+                        "updated_at" to FieldValue.serverTimestamp()
+                    )
+                )
+                if (type == "ESSAY") {
+                    val hasAnswer = !answer.essayText.isNullOrBlank()
+                    val submissionId = "${attemptId}_${answer.questionId}"
+                    batch.set(root.collection(ESSAY_SUBMISSIONS).document(submissionId), hashMapOf(
+                        "submission_id" to submissionId,
                         "attempt_id" to attemptId,
+                        "owner_uid" to ownerUid,
                         "device_id" to deviceId,
                         "exam_id" to examId,
                         "question_id" to answer.questionId,
@@ -241,13 +245,10 @@ class ExamAttemptRepository(
                         "graded_at" to null,
                         "teacher_feedback" to null,
                         "updated_at" to FieldValue.serverTimestamp()
-                    )
-                )
+                    ))
+                }
             }
-        }
-        batch.update(
-            attempt,
-            mapOf(
+            batch.update(attempt, mapOf(
                 "status" to "SUBMITTED",
                 "submitted_at" to FieldValue.serverTimestamp(),
                 "auto_submitted" to autoSubmitted,
@@ -263,30 +264,27 @@ class ExamAttemptRepository(
                     else -> "GRADED"
                 },
                 "updated_at" to FieldValue.serverTimestamp()
-            )
-        )
-        if (questionTypes.values.any { it == "ESSAY" }) {
-            batch.update(
-                root.collection(ESSAY_ATTEMPTS).document(attemptId),
-                mapOf(
+            ))
+            if (questionTypes.values.any { it == "ESSAY" }) {
+                batch.update(root.collection(ESSAY_ATTEMPTS).document(attemptId), mapOf(
                     "status" to "SUBMITTED",
                     "submitted_at" to FieldValue.serverTimestamp(),
                     "grading_status" to if (result.pendingEssayCount > 0) "PENDING_REVIEW" else "NO_SUBMISSIONS",
                     "pending_submission_count" to result.pendingEssayCount
-                )
-            )
+                ))
+            }
+            batch.commit()
         }
-        val task = batch.commit()
         task.addOnSuccessListener {
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
             historyStore.upsert(saved.copy(syncStatus = "SYNCED"))
         }
         task.addOnFailureListener {
-            // Keep the local submission history and pending status for a later retry.
+            val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnFailureListener
+            historyStore.upsert(saved.copy(syncStatus = "LOCAL_ONLY"))
         }
         return task
     }
-
     companion object {
         const val ROOT_COLLECTION = "HTVAData"
         const val ATTEMPTS = "LEARNING_ATTEMPTS"
