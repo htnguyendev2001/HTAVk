@@ -192,6 +192,9 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     const ownQuery = query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("owner_uid", "==", "student-a"));
     await assertSucceeds(getDocs(ownQuery));
     await assertFails(getDocs(query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("status", "==", "SUBMITTED"))));
+    const ownEssayQuery = query(collectionGroup(student, "ESSAY_SUBMISSIONS"), where("owner_uid", "==", "student-a"));
+    await assertSucceeds(getDocs(ownEssayQuery));
+    await assertFails(getDocs(query(collectionGroup(student, "ESSAY_SUBMISSIONS"), where("status", "==", "PENDING_REVIEW"))));
   });
 
   it("does not allow students to edit grading fields or self-provision as teachers", async () => {
