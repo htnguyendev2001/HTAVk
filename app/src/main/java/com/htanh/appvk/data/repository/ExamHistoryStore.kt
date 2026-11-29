@@ -19,7 +19,10 @@ data class ExamHistoryItem(
     val incorrectCount: Int = 0,
     val unansweredCount: Int = 0,
     val pendingEssayCount: Int = 0,
-    val autoSubmitted: Boolean = false
+    val autoSubmitted: Boolean = false,
+    val essayAwardedScore: Double? = null,
+    val essayGradingStatus: String = "NOT_REQUIRED",
+    val teacherFeedback: String = ""
 )
 
 class ExamHistoryStore(context: Context) {
@@ -60,6 +63,9 @@ class ExamHistoryStore(context: Context) {
         put("unanswered_count", unansweredCount)
         put("pending_essay_count", pendingEssayCount)
         put("auto_submitted", autoSubmitted)
+        put("essay_awarded_score", essayAwardedScore ?: JSONObject.NULL)
+        put("essay_grading_status", essayGradingStatus)
+        put("teacher_feedback", teacherFeedback)
     }
 
     private fun JSONObject.toHistoryItem() = ExamHistoryItem(
@@ -77,7 +83,10 @@ class ExamHistoryStore(context: Context) {
         incorrectCount = optInt("incorrect_count"),
         unansweredCount = optInt("unanswered_count"),
         pendingEssayCount = optInt("pending_essay_count"),
-        autoSubmitted = optBoolean("auto_submitted")
+        autoSubmitted = optBoolean("auto_submitted"),
+        essayAwardedScore = if (isNull("essay_awarded_score")) null else optDouble("essay_awarded_score"),
+        essayGradingStatus = optString("essay_grading_status", "NOT_REQUIRED"),
+        teacherFeedback = optString("teacher_feedback", "")
     )
 
     companion object {
