@@ -204,7 +204,7 @@ class ExamAttemptRepository(
         )
 
         val database = firestore ?: return null
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
+        val root = database.collection(ROOT_COLLECTION).document(studentUid)
         val batch = database.batch()
         val attempt = root.collection(ATTEMPTS).document(attemptId)
         answers.forEach { answer ->
@@ -253,16 +253,10 @@ class ExamAttemptRepository(
                 "submitted_at" to FieldValue.serverTimestamp(),
                 "auto_submitted" to autoSubmitted,
                 "earned_automatic_score" to result.earnedAutomaticScore,
-                "maximum_score" to result.maximumScore,
                 "correct_count" to result.correctCount,
                 "incorrect_count" to result.incorrectCount,
                 "unanswered_count" to result.unansweredCount,
                 "pending_essay_count" to result.pendingEssayCount,
-                "grading_status" to when {
-                    result.pendingEssayCount > 0 -> "PENDING_REVIEW"
-                    questionTypes.values.any { it == "ESSAY" } -> "NO_SUBMISSIONS"
-                    else -> "GRADED"
-                },
                 "updated_at" to FieldValue.serverTimestamp()
             )
         )
@@ -272,7 +266,6 @@ class ExamAttemptRepository(
                 mapOf(
                     "status" to "SUBMITTED",
                     "submitted_at" to FieldValue.serverTimestamp(),
-                    "grading_status" to if (result.pendingEssayCount > 0) "PENDING_REVIEW" else "NO_SUBMISSIONS",
                     "pending_submission_count" to result.pendingEssayCount
                 )
             )
