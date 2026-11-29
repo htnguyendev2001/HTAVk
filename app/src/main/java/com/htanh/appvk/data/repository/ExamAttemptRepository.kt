@@ -367,6 +367,7 @@ class ExamAttemptRepository(
                 gradingStatus = when {
                     essays.any { it.status == "PENDING_REVIEW" } -> "PENDING_REVIEW"
                     essays.any { it.status == "GRADED" } -> "GRADED"
+                    essays.isNotEmpty() && essays.all { it.status == "NOT_SUBMITTED" } -> "NO_SUBMISSIONS"
                     else -> attempt.getString("grading_status").orEmpty()
                 },
                 submittedAtMillis = submittedAt,
