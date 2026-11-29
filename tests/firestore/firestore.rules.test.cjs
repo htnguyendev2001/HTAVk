@@ -79,6 +79,12 @@ beforeEach(async () => {
       device_id: "device-b",
       status: "SUBMITTED"
     });
+    await setDoc(doc(db, "HTVAData/device-a/LEARNING_ATTEMPTS/owned-legacy-attempt"), {
+      attempt_id: "owned-legacy-attempt",
+      owner_uid: "student-a",
+      device_id: "device-a",
+      status: "SUBMITTED"
+    });
     await setDoc(doc(db, "HTVAData/legacy-device/LEARNING_ATTEMPTS/legacy-attempt"), {
       attempt_id: "legacy-attempt",
       device_id: "legacy-device",
@@ -129,6 +135,7 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     await assertSucceeds(getDoc(doc(db, paths.answer)));
     await assertSucceeds(getDoc(doc(db, paths.essay)));
     await assertFails(getDoc(doc(db, "HTVAData/student-b/LEARNING_ATTEMPTS/attempt-b")));
+    await assertSucceeds(getDoc(doc(db, "HTVAData/device-a/LEARNING_ATTEMPTS/owned-legacy-attempt")));
   });
 
   it("allows an anonymous student to create an in-progress owned attempt but rejects client grading fields", async () => {
