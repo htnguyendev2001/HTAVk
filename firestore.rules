@@ -221,6 +221,10 @@ service cloud.firestore {
       allow list: if isActiveTeacher() || ownsResource();
     }
 
+    match /{path=**}/ESSAY_SUBMISSIONS/{submissionId} {
+      allow list: if isActiveTeacher() || ownsResource();
+    }
+
     // Legacy device-ID-only documents have no trusted owner_uid and remain
     // teacher-readable only. They are never automatically claimed by a new UID.
     match /{document=**} {
