@@ -64,6 +64,7 @@ service cloud.firestore {
           ])
         ) || (
           isActiveTeacher()
+          && resource.data.status == "PENDING_REVIEW"
           && request.resource.data.owner_uid == resource.data.owner_uid
           && request.resource.data.device_id == deviceId
           && request.resource.data.attempt_id == attemptId
@@ -131,6 +132,7 @@ service cloud.firestore {
           && request.resource.data.awarded_score == null
           && request.resource.data.graded_at == null
           && request.resource.data.teacher_feedback == null
+          && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "answer_text", "maximum_score", "status",
             "submitted_at", "updated_at"
@@ -145,6 +147,8 @@ service cloud.firestore {
           && request.resource.data.graded_by == request.auth.uid
           && request.resource.data.graded_at is timestamp
           && request.resource.data.status == "GRADED"
+          && request.resource.data.teacher_feedback is string
+          && request.resource.data.teacher_feedback.size() <= 4000
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "awarded_score", "status", "graded_at",
             "teacher_feedback", "graded_by", "updated_at"
