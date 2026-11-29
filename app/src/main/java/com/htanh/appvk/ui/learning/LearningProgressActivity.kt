@@ -30,6 +30,7 @@ class LearningProgressActivity : AppCompatActivity() {
 
         val app = application as HtavkApplication
         lifecycleScope.launch {
+            runCatching { app.examAttemptRepository.syncCloudHistory() }
             app.learningContentRepository.observeCatalog().collect { catalog ->
                 summary.text = getString(
                     R.string.progress_catalog_summary,
@@ -73,6 +74,15 @@ class LearningProgressActivity : AppCompatActivity() {
                 append("   ")
                 append("Tự luận chờ chấm: ")
                 append(item.pendingEssayCount)
+                append("\n")
+            }
+            item.essayAwardedScore?.let { score ->
+                append("   Điểm tự luận: %.2f".format(Locale("vi", "VN"), score))
+                append("\n")
+            }
+            if (item.teacherFeedback.isNotBlank()) {
+                append("   Nhận xét: ")
+                append(item.teacherFeedback)
                 append("\n")
             }
             append("   ")
