@@ -3,6 +3,8 @@ package com.htanh.appvk.data.repository
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.htanh.appvk.domain.learning.ExamSessionResult
@@ -20,6 +22,7 @@ data class StartedExamAttempt(
 class ExamAttemptRepository(
     context: Context,
     private val firestore: FirebaseFirestore?,
+    private val firebaseAuth: FirebaseAuth?,
     private val historyStore: ExamHistoryStore
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(IDENTITY_PREFERENCES, MODE_PRIVATE)
@@ -32,6 +35,17 @@ class ExamAttemptRepository(
             preferences.edit().putString(KEY_DEVICE_ID, created).apply()
             return created
         }
+
+    private fun ensureStudentUid(): Task<String>? {
+        val auth = firebaseAuth ?: return null
+        auth.currentUser?.uid?.let { return Tasks.forResult(it) }
+        return auth.signInAnonymously().continueWith { task ->
+            if (!task.isSuccessful) {
+                throw task.exception ?: IllegalStateException("Anonymous authentication failed.")
+            }
+            requireNotNull(task.result?.user?.uid) { "Anonymous Firebase user is unavailable." }
+        }
+    }
 
     private fun deviceRoot() = requireNotNull(firestore).collection(ROOT_COLLECTION).document(deviceId)
     private fun attempts() = deviceRoot().collection(ATTEMPTS)
