@@ -9,6 +9,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.htanh.appvk.HtavkApplication
 import com.htanh.appvk.R
 import com.htanh.appvk.data.repository.ExamHistoryItem
+import com.htanh.appvk.data.repository.CloudAttemptDetail
 import com.htanh.appvk.ui.applySystemBarInsets
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -27,6 +28,7 @@ class LearningProgressActivity : AppCompatActivity() {
             .setNavigationOnClickListener { finish() }
         val summary = findViewById<TextView>(R.id.tvProgressSummary)
         val notice = findViewById<TextView>(R.id.tvProgressNotice)
+        var cloudHistory: List<CloudAttemptDetail> = emptyList()
 
         val app = application as HtavkApplication
         lifecycleScope.launch {
@@ -38,18 +40,55 @@ class LearningProgressActivity : AppCompatActivity() {
                     catalog.topics.count { it.isActive },
                     catalog.questions.count { it.isActive }
                 )
-                notice.text = buildHistoryText(app.examHistoryStore.all())
+                notice.text = buildHistoryText(app.examHistoryStore.all(), cloudHistory)
                 notice.visibility = View.VISIBLE
             }
         }
+        lifecycleScope.launch {
+            cloudHistory = runCatching { app.examAttemptRepository.loadOwnCloudHistory() }.getOrDefault(emptyList())
+            notice.text = buildHistoryText(app.examHistoryStore.all(), cloudHistory)
+        }
     }
 
-    private fun buildHistoryText(items: List<ExamHistoryItem>): String = buildString {
+    private fun buildHistoryText(
+        items: List<ExamHistoryItem>,
+        cloudItems: List<CloudAttemptDetail>
+    ): String = buildString {
         append(getString(R.string.progress_history_heading))
         append("\n\n")
         if (items.isEmpty()) {
             append(getString(R.string.progress_history_empty))
             return@buildString
+        }
+        if (cloudItems.isNotEmpty()) {
+            append("\n\n")
+            append("BÀI ĐÃ ĐỒNG BỘ VÀ KẾT QUẢ GIÁO VIÊN")
+            append("\n\n")
+            cloudItems.forEachIndexed { index, item ->
+                append(index + 1)
+                append(". ")
+                append(item.examName.ifBlank { item.examId })
+                append("\n")
+                append("   Nộp lúc: ")
+                append(if (item.submittedAtMillis > 0L) dateFormat.format(Date(item.submittedAtMillis)) else "Chưa rõ thời gian")
+                append("\n")
+                append("   Điểm hiện tại: %.2f / %.2f".format(Locale("vi", "VN"), item.finalScore, item.maximumScore))
+                append(" • ")
+                append(item.gradingStatus.ifBlank { item.status })
+                item.answers.forEach { answer ->
+                    append("\n   • Câu ${answer.questionId}: ")
+                    append(answer.essayText?.takeIf(String::isNotBlank) ?: answer.selectedOptionId.orEmpty())
+                }
+                item.essays.forEach { essay ->
+                    append("\n   Tự luận ${essay.questionId}: ")
+                    append(if (essay.status == "GRADED") "Đã chấm %.2f / %.2f".format(Locale("vi", "VN"), essay.awardedScore ?: 0.0, essay.maximumScore) else "Đang chờ chấm")
+                    essay.teacherFeedback?.takeIf(String::isNotBlank)?.let {
+                        append("\n   Nhận xét: ")
+                        append(it)
+                    }
+                }
+                if (index < cloudItems.lastIndex) append("\n\n")
+            }
         }
         items.forEachIndexed { index, item ->
             append(index + 1)
