@@ -34,6 +34,6 @@ jobs:
           node-version: "20"
       - name: Install test dependencies
         working-directory: tests/firestore
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Run Firestore Emulator security tests
         run: ./tests/firestore/node_modules/.bin/firebase emulators:exec --only firestore --project demo-htva-auth "npm --prefix tests/firestore test"
