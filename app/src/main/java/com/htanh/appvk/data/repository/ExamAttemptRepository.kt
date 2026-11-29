@@ -7,12 +7,31 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.ConcurrentHashMap
 import com.htanh.appvk.domain.learning.ExamSessionResult
 import com.htanh.appvk.domain.learning.LearningExam
 import com.htanh.appvk.domain.learning.SessionAnswer
 import java.util.Date
 import java.util.UUID
 
+data class CloudAnswerDetail(val questionId: String, val questionType: String, val selectedOptionId: String?, val essayText: String?)
+
+data class CloudEssayDetail(val questionId: String, val answerText: String, val maximumScore: Double, val awardedScore: Double?, val status: String, val teacherFeedback: String?)
+
+data class CloudAttemptDetail(
+    val attemptId: String,
+    val examId: String,
+    val examName: String,
+    val status: String,
+    val gradingStatus: String,
+    val submittedAtMillis: Long,
+    val automaticScore: Double,
+    val maximumScore: Double,
+    val finalScore: Double,
+    val answers: List<CloudAnswerDetail>,
+    val essays: List<CloudEssayDetail>
+)
 data class StartedExamAttempt(
     val id: String,
     val deadlineAtEpochMillis: Long?,
@@ -26,6 +45,8 @@ class ExamAttemptRepository(
     private val historyStore: ExamHistoryStore
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(IDENTITY_PREFERENCES, MODE_PRIVATE)
+    private val attemptCreationTasks = ConcurrentHashMap<String, Task<Void>>()
+    @Volatile private var studentUidTask: Task<String>? = null
 
     val deviceId: String
         get() {
