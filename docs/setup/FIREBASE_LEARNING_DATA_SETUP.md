@@ -15,7 +15,7 @@ The app uses Firebase Firestore for student submissions. Firebase Authentication
 - Firestore stores teacher-facing records under:
 
 ```text
-HTVAData/{deviceId}/
+HTVAData/{anonymousUid}/
   LEARNING_ATTEMPTS/{attemptId}
     ANSWERS/{questionId}
   ESSAY_ATTEMPTS/{attemptId}
