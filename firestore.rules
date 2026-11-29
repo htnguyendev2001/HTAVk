@@ -1,71 +1,116 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // HTVA Vk intentionally has no Firebase Authentication. Device IDs are
-    // installation identifiers, not credentials. Client reads are denied;
-    // teachers inspect submissions through the privileged Firebase Console.
-    function validDeviceWrite(deviceId) {
-      return request.auth == null
-        && request.resource.data.device_id == deviceId;
+    function signedIn() {
+      return request.auth != null;
     }
 
-    match /HTVAData/{deviceId}/LEARNING_ATTEMPTS/{attemptId} {
-      allow read: if false;
-      allow create: if validDeviceWrite(deviceId)
-        && request.resource.data.attempt_id == attemptId;
-      allow update: if validDeviceWrite(deviceId)
-        && resource.data.device_id == deviceId
-        && request.resource.data.attempt_id == attemptId
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly([
+    function isAnonymousStudent(studentUid) {
+      return signedIn()
+        && request.auth.uid == studentUid
+        && request.auth.token.firebase.sign_in_provider == "anonymous";
+    }
+
+    function isActiveTeacher() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid))
+        && get(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid)).data.role == "TEACHER"
+        && get(/databases/$(database)/documents/HTVAData/_SYSTEM/TEACHERS/$(request.auth.uid)).data.status == "ACTIVE";
+    }
+
+    function validStudentDocument(studentUid) {
+      return isAnonymousStudent(studentUid)
+        && request.resource.data.owner_uid == studentUid;
+    }
+
+    match /HTVAData/STUDENTS/{studentUid} {
+      allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
+      allow create, update: if validStudentDocument(studentUid);
+      allow delete: if false;
+
+      match /LEARNING_ATTEMPTS/{attemptId} {
+        allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
+        allow create: if validStudentDocument(studentUid)
+          && request.resource.data.attempt_id == attemptId
+          && request.resource.data.status == "IN_PROGRESS";
+        allow update: if isAnonymousStudent(studentUid)
+          && resource.data.owner_uid == studentUid
+          && request.resource.data.owner_uid == studentUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "submitted_at", "auto_submitted",
             "earned_automatic_score", "maximum_score", "correct_count",
             "incorrect_count", "unanswered_count", "pending_essay_count",
-            "grading_status", "updated_at"
-          ]);
-      allow delete: if false;
+            "updated_at"
+          ])
+          && resource.data.status == "IN_PROGRESS"
+          && request.resource.data.status == "SUBMITTED";
+        allow delete: if false;
 
-      match /ANSWERS/{questionId} {
-        allow read: if false;
-        allow create, update: if validDeviceWrite(deviceId)
-          && request.resource.data.question_id == questionId
-          && request.resource.data.device_id == deviceId;
+        match /ANSWERS/{questionId} {
+          allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
+          allow create, update: if validStudentDocument(studentUid)
+            && request.resource.data.question_id == questionId
+            && request.resource.data.owner_uid == studentUid;
+          allow delete: if false;
+        }
+      }
+
+      match /ESSAY_ATTEMPTS/{attemptId} {
+        allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
+        allow create: if validStudentDocument(studentUid)
+          && request.resource.data.attempt_id == attemptId
+          && request.resource.data.grading_status == "NOT_SUBMITTED";
+        allow update: if isAnonymousStudent(studentUid)
+          && resource.data.owner_uid == studentUid
+          && request.resource.data.owner_uid == studentUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "submitted_at", "grading_status", "pending_submission_count"
+          ]);
+        allow delete: if false;
+      }
+
+      match /ESSAY_SUBMISSIONS/{submissionId} {
+        allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
+        allow create: if validStudentDocument(studentUid)
+          && request.resource.data.submission_id == submissionId
+          && request.resource.data.awarded_score == null
+          && request.resource.data.graded_at == null
+          && request.resource.data.teacher_feedback == null
+          && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"];
+        allow update: if (
+            isAnonymousStudent(studentUid)
+            && resource.data.owner_uid == studentUid
+            && request.resource.data.owner_uid == studentUid
+            && resource.data.status == "DRAFT"
+            && request.resource.data.awarded_score == null
+            && request.resource.data.graded_at == null
+            && request.resource.data.teacher_feedback == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "answer_text", "maximum_score", "status", "submitted_at", "updated_at"
+            ])
+          ) || (
+            isActiveTeacher()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "awarded_score", "status", "graded_at", "teacher_feedback", "graded_by"
+            ])
+            && request.resource.data.status == "GRADED"
+            && request.resource.data.graded_by == request.auth.uid
+            && request.resource.data.awarded_score is number
+            && request.resource.data.awarded_score >= 0
+            && request.resource.data.awarded_score <= resource.data.maximum_score
+          );
         allow delete: if false;
       }
     }
 
-    match /HTVAData/{deviceId}/ESSAY_ATTEMPTS/{attemptId} {
-      allow read: if false;
-      allow create: if validDeviceWrite(deviceId)
-        && request.resource.data.attempt_id == attemptId
-        && request.resource.data.grading_status == "NOT_SUBMITTED";
-      allow update: if validDeviceWrite(deviceId)
-        && resource.data.device_id == deviceId
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["status", "submitted_at", "grading_status", "pending_submission_count"]);
-      allow delete: if false;
+    match /HTVAData/_SYSTEM/TEACHERS/{teacherUid} {
+      allow read: if signedIn() && request.auth.uid == teacherUid;
+      allow write: if false;
     }
 
-    match /HTVAData/{deviceId}/ESSAY_SUBMISSIONS/{submissionId} {
-      allow read: if false;
-      allow create: if validDeviceWrite(deviceId)
-        && request.resource.data.device_id == deviceId
-        && request.resource.data.awarded_score == null
-        && request.resource.data.graded_at == null
-        && request.resource.data.teacher_feedback == null
-        && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"];
-      allow update: if validDeviceWrite(deviceId)
-        && resource.data.device_id == deviceId
-        && resource.data.status == "DRAFT"
-        && request.resource.data.awarded_score == null
-        && request.resource.data.graded_at == null
-        && request.resource.data.teacher_feedback == null
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly([
-            "answer_text", "maximum_score", "status",
-            "submitted_at", "updated_at"
-          ]);
-      allow delete: if false;
+    // Collection-group reads used by the teacher inbox are restricted to active teachers.
+    match /{document=**}/ESSAY_SUBMISSIONS/{submissionId} {
+      allow read: if isActiveTeacher();
     }
   }
 }
