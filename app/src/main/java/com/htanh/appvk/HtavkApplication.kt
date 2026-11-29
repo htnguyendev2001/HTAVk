@@ -3,7 +3,7 @@ package com.htanh.appvk
 import android.app.Application
 import androidx.room.Room
 import com.google.firebase.FirebaseApp
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth\nimport com.google.firebase.firestore.FirebaseFirestore
 import com.htanh.appvk.data.local.LearningDatabase
 import com.htanh.appvk.data.remote.sheets.GoogleSheetsRemoteDataSource
 import com.htanh.appvk.data.repository.ExamAttemptRepository
