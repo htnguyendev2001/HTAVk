@@ -146,6 +146,25 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     }));
   });
 
+  it("requires essay submissions to belong to an owned in-progress attempt", async () => {
+    const db = studentDb("student-c");
+    await setDoc(doc(db, "HTVAData/device-c/LEARNING_ATTEMPTS/attempt-c"), {
+      attempt_id: "attempt-c", owner_uid: "student-c", device_id: "device-c", status: "IN_PROGRESS"
+    });
+    await assertSucceeds(setDoc(doc(db, "HTVAData/device-c/ESSAY_SUBMISSIONS/attempt-c_q1"), {
+      submission_id: "attempt-c_q1", attempt_id: "attempt-c", owner_uid: "student-c",
+      device_id: "device-c", question_id: "q1", answer_text: "My answer",
+      maximum_score: 5, awarded_score: null, status: "PENDING_REVIEW",
+      graded_at: null, teacher_feedback: null
+    }));
+    await assertFails(setDoc(doc(db, "HTVAData/device-c/ESSAY_SUBMISSIONS/orphan_q1"), {
+      submission_id: "orphan_q1", attempt_id: "orphan", owner_uid: "student-c",
+      device_id: "device-c", question_id: "q1", answer_text: "Orphan answer",
+      maximum_score: 5, awarded_score: null, status: "PENDING_REVIEW",
+      graded_at: null, teacher_feedback: null
+    }));
+  });
+
   it("denies unauthenticated and legacy device-ID-only reads", async () => {
     const anonymousDb = testEnv.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(anonymousDb, paths.attempt)));
