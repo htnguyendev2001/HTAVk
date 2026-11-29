@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "firestore.rules"
+      - "firebase.json"
       - "tests/firestore/**"
       - ".github/workflows/firestore-rules-ci.yml"
 
