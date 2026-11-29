@@ -1,6 +1,6 @@
 # Firebase Authentication & Firestore Ownership Design
 
-Status: implementation in progress on `feature/anonymous-auth-firestore-ownership`.
+Status: UID-scoped student data implementation on `feature/firebase-anonymous-student-security-20261129`.
 
 ## Approved decisions
 
@@ -22,11 +22,11 @@ Anonymous authentication persists a Firebase user across normal app launches. Cl
 
 ## Compatible Firestore data contract
 
-The current path layout is retained to avoid a destructive data migration:
+New student records are UID-scoped. Firebase UID is the document ID for all new student data; Device ID remains metadata only. Previously created Device ID-keyed paths remain untouched and are never reassigned to a different UID.
 
 ```
 HTVAData/
-  {deviceId}/
+  {anonymousUid}/
     LEARNING_ATTEMPTS/{attemptId}
       owner_uid
       device_id
@@ -80,7 +80,7 @@ Every new student-owned document includes `owner_uid == request.auth.uid`. Secur
 
 ### Legacy records
 
-Documents created before Anonymous Authentication do not contain a trusted `owner_uid`. They are not automatically assigned to a new UID. They remain unavailable to student client reads but can be reviewed by authorized teachers. Any migration/claim process must independently establish ownership; device ID alone is insufficient.
+Documents created before Anonymous Authentication do not contain a trusted `owner_uid`. They are not automatically assigned to a new UID and remain unavailable to student client reads, but can be reviewed by authorized teachers. Records created during the transitional anonymous-auth release already contain `owner_uid`; the owner-filtered history query continues to expose those records only to the matching UID even though their old document path used Device ID. No record is copied or claimed based on Device ID alone.
 
 ## Teacher registry provisioning
 

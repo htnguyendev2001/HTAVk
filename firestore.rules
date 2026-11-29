@@ -32,10 +32,11 @@ service cloud.firestore {
         && request.resource.data.owner_uid == request.auth.uid;
     }
 
-    function validStudentCreate(deviceId, documentId) {
+    function validStudentCreate(studentUid, documentId) {
       return isAnonymousStudent()
+        && studentUid == request.auth.uid
         && request.resource.data.owner_uid == request.auth.uid
-        && request.resource.data.device_id == deviceId
+        && request.resource.data.device_id is string
         && request.resource.data.attempt_id == documentId
         && request.resource.data.status == "IN_PROGRESS"
         && !request.resource.data.keys().hasAny([
@@ -56,16 +57,16 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
-    match /HTVAData/{deviceId}/LEARNING_ATTEMPTS/{attemptId} {
+    match /HTVAData/{studentUid}/LEARNING_ATTEMPTS/{attemptId} {
       allow get, list: if isActiveTeacher() || ownsResource();
 
-      allow create: if validStudentCreate(deviceId, attemptId);
+      allow create: if validStudentCreate(studentUid, attemptId);
 
       allow update: if (
           ownsResource()
           && resource.data.status == "IN_PROGRESS"
           && request.resource.data.owner_uid == resource.data.owner_uid
-          && request.resource.data.device_id == deviceId
+          && request.resource.data.device_id == resource.data.device_id
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "submitted_at", "auto_submitted",
@@ -77,7 +78,7 @@ service cloud.firestore {
           isActiveTeacher()
           && resource.data.status == "SUBMITTED"
           && request.resource.data.owner_uid == resource.data.owner_uid
-          && request.resource.data.device_id == deviceId
+          && request.resource.data.device_id == resource.data.device_id
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "earned_final_score", "grading_status", "graded_at", "updated_at"
@@ -88,13 +89,13 @@ service cloud.firestore {
 
       match /ANSWERS/{questionId} {
         function ownsParentAttempt() {
-          let parent = get(/databases/$(database)/documents/HTVAData/$(deviceId)/LEARNING_ATTEMPTS/$(attemptId));
+          let parent = get(/databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(attemptId));
           return isAnonymousStudent()
             && parent.data.owner_uid == request.auth.uid;
         }
 
         function parentIsInProgress() {
-          return get(/databases/$(database)/documents/HTVAData/$(deviceId)/LEARNING_ATTEMPTS/$(attemptId)).data.status == "IN_PROGRESS";
+          return get(/databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(attemptId)).data.status == "IN_PROGRESS";
         }
 
         allow get, list: if isActiveTeacher() || ownsParentAttempt();
@@ -102,17 +103,17 @@ service cloud.firestore {
         allow create, update: if ownsParentAttempt()
           && parentIsInProgress()
           && request.resource.data.owner_uid == request.auth.uid
-          && request.resource.data.device_id == deviceId
+          && request.resource.data.device_id == get(/databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(attemptId)).data.device_id
           && request.resource.data.question_id == questionId;
 
         allow delete: if false;
       }
     }
 
-    match /HTVAData/{deviceId}/ESSAY_ATTEMPTS/{attemptId} {
+    match /HTVAData/{studentUid}/ESSAY_ATTEMPTS/{attemptId} {
       allow get, list: if isActiveTeacher() || ownsResource();
 
-      allow create: if validStudentCreate(deviceId, attemptId)
+      allow create: if validStudentCreate(studentUid, attemptId)
         && request.resource.data.status == "IN_PROGRESS"
         && request.resource.data.grading_status == "NOT_SUBMITTED";
 
@@ -120,7 +121,7 @@ service cloud.firestore {
         && resource.data.status == "IN_PROGRESS"
         && request.resource.data.status == "SUBMITTED"
         && request.resource.data.owner_uid == resource.data.owner_uid
-        && request.resource.data.device_id == deviceId
+        && request.resource.data.device_id == resource.data.device_id
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "status", "submitted_at"
         ]);
@@ -128,9 +129,9 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /HTVAData/{deviceId}/ESSAY_SUBMISSIONS/{submissionId} {
+    match /HTVAData/{studentUid}/ESSAY_SUBMISSIONS/{submissionId} {
       function parentAttemptPath() {
-        return /databases/$(database)/documents/HTVAData/$(deviceId)/LEARNING_ATTEMPTS/$(request.resource.data.attempt_id);
+        return /databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(request.resource.data.attempt_id);
       }
 
       function ownsInProgressParentAttempt() {
@@ -144,7 +145,7 @@ service cloud.firestore {
 
       allow create: if ownsIncomingResource()
         && ownsInProgressParentAttempt()
-        && request.resource.data.device_id == deviceId
+        && request.resource.data.device_id == get(parentAttemptPath()).data.device_id
         && request.resource.data.awarded_score == null
         && request.resource.data.graded_at == null
         && request.resource.data.teacher_feedback == null
@@ -158,7 +159,7 @@ service cloud.firestore {
           && ownsInProgressParentAttempt()
           && resource.data.status == "DRAFT"
           && request.resource.data.owner_uid == resource.data.owner_uid
-          && request.resource.data.device_id == deviceId
+          && request.resource.data.device_id == resource.data.device_id
           && request.resource.data.awarded_score == null
           && request.resource.data.graded_at == null
           && request.resource.data.teacher_feedback == null
@@ -173,7 +174,7 @@ service cloud.firestore {
           isActiveTeacher()
           && resource.data.status == "PENDING_REVIEW"
           && request.resource.data.get("owner_uid", null) == resource.data.get("owner_uid", null)
-          && request.resource.data.device_id == deviceId
+          && request.resource.data.device_id == resource.data.device_id
           && request.resource.data.awarded_score is number
           && request.resource.data.awarded_score >= 0
           && request.resource.data.awarded_score <= resource.data.maximum_score
@@ -193,10 +194,10 @@ service cloud.firestore {
       match /GRADING_HISTORY/{historyId} {
         allow get, list: if isActiveTeacher()
           || (isAnonymousStudent()
-            && get(/databases/$(database)/documents/HTVAData/$(deviceId)/ESSAY_SUBMISSIONS/$(submissionId)).data.owner_uid == request.auth.uid);
+            && get(/databases/$(database)/documents/HTVAData/$(studentUid)/ESSAY_SUBMISSIONS/$(submissionId)).data.owner_uid == request.auth.uid);
 
         function parentSubmissionPath() {
-          return /databases/$(database)/documents/HTVAData/$(deviceId)/ESSAY_SUBMISSIONS/$(submissionId);
+          return /databases/$(database)/documents/HTVAData/$(studentUid)/ESSAY_SUBMISSIONS/$(submissionId);
         }
 
         allow create: if isActiveTeacher()
@@ -220,8 +221,8 @@ service cloud.firestore {
       allow list: if isActiveTeacher() || ownsResource();
     }
 
-    // Legacy device-ID-only documents have no trusted owner_uid and remain
-    // teacher-readable only. They are never automatically claimed by a new UID.
+    // Legacy documents without a trusted owner_uid remain teacher-readable only.
+    // Owner-tagged legacy documents remain visible only to the matching UID.
     match /{document=**} {
       allow read, write: if false;
     }
