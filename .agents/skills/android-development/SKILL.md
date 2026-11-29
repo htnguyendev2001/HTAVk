@@ -28,12 +28,15 @@ description: Implement and review native Android features in HTVA Vk using Kotli
 ## HTVA Vk-specific product constraints
 
 - Learning content is sourced from public Google Sheets.
-- Firebase Auth, Firestore and Storage are used for user-specific data/services.
-- Room is the offline cache.
+- HTVA Vk and HTVA Ck use the same Firebase project and direct Cloud Firestore access.
+- HTVA Vk uses Firebase Anonymous Authentication silently; no visible student login screen.
+- Firebase UID is the student authorization identity; Device ID is metadata only.
+- HTVA Ck is the separate teacher app, using verified Email/Password plus active Teacher Registry authorization.
+- Teachers grade essays in App Ck; Firebase Console is used only for teacher account/registry provisioning.
+- Room is the offline learning-content cache.
 - Do not add a custom backend or Cloud Functions.
 - Scope personal data by authenticated Firebase UID.
 - MCQ answer visibility is public by product decision; no anti-cheat feature is required.
-- Essay submissions are graded by teachers in Firebase Console.
 - Streak and reward progression are calculated on Android and must have deterministic tests.
 
 Verify these decisions against current approved specs before altering data contracts.
