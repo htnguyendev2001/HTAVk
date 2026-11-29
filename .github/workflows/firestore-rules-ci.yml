@@ -1,6 +1,14 @@
 name: Firestore Rules CI
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "tests/firestore/**"
+      - ".github/workflows/firestore-rules-ci.yml"
   pull_request:
     paths:
       - "firestore.rules"
