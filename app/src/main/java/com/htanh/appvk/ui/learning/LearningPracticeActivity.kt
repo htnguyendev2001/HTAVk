@@ -441,7 +441,7 @@ class LearningPracticeActivity : AppCompatActivity() {
         val attempt = attemptId
         if (isLearningSession && attempt != null) {
             attemptRepository?.submitAttempt(
-                attempt, examId, answers, questions.associate { it.id to it.type.name }, examQuestionScores, result, autoSubmitted
+                attempt, examId, answers, questions.associate { it.id to it.type.name }, questions.associate { it.id to it.content }, examQuestionScores, result, autoSubmitted
             )?.addOnFailureListener {
                 Toast.makeText(applicationContext, R.string.exam_submit_save_failed, Toast.LENGTH_LONG).show()
             }
