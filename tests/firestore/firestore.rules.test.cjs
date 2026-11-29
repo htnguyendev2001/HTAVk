@@ -21,9 +21,9 @@ const PROJECT_ID = "demo-htva-auth";
 let testEnv;
 
 const paths = {
-  attempt: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a",
-  answer: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a/ANSWERS/q1",
-  essay: "HTVAData/device-a/ESSAY_SUBMISSIONS/attempt-a_qEssay",
+  attempt: "HTVAData/student-a/LEARNING_ATTEMPTS/attempt-a",
+  answer: "HTVAData/student-a/LEARNING_ATTEMPTS/attempt-a/ANSWERS/q1",
+  essay: "HTVAData/student-a/ESSAY_SUBMISSIONS/attempt-a_qEssay",
   legacyEssay: "HTVAData/legacy-device/ESSAY_SUBMISSIONS/legacy-attempt_qEssay",
   teacher: "HTVAData/_SYSTEM/TEACHERS/teacher-active",
   inactiveTeacher: "HTVAData/_SYSTEM/TEACHERS/teacher-disabled"
@@ -73,7 +73,7 @@ beforeEach(async () => {
       graded_at: null,
       teacher_feedback: null
     });
-    await setDoc(doc(db, "HTVAData/device-b/LEARNING_ATTEMPTS/attempt-b"), {
+    await setDoc(doc(db, "HTVAData/student-b/LEARNING_ATTEMPTS/attempt-b"), {
       attempt_id: "attempt-b",
       owner_uid: "student-b",
       device_id: "device-b",
@@ -128,12 +128,12 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     await assertSucceeds(getDoc(doc(db, paths.attempt)));
     await assertSucceeds(getDoc(doc(db, paths.answer)));
     await assertSucceeds(getDoc(doc(db, paths.essay)));
-    await assertFails(getDoc(doc(db, "HTVAData/device-b/LEARNING_ATTEMPTS/attempt-b")));
+    await assertFails(getDoc(doc(db, "HTVAData/student-b/LEARNING_ATTEMPTS/attempt-b")));
   });
 
   it("allows an anonymous student to create an in-progress owned attempt but rejects client grading fields", async () => {
     const db = studentDb("student-c");
-    const ownAttempt = doc(db, "HTVAData/device-c/LEARNING_ATTEMPTS/attempt-c");
+    const ownAttempt = doc(db, "HTVAData/student-c/LEARNING_ATTEMPTS/attempt-c");
     await assertSucceeds(setDoc(ownAttempt, {
       attempt_id: "attempt-c",
       owner_uid: "student-c",
@@ -141,27 +141,33 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
       status: "IN_PROGRESS",
       grading_status: "PENDING_REVIEW"
     }));
-    await assertFails(setDoc(doc(db, "HTVAData/device-c/LEARNING_ATTEMPTS/attempt-fake"), {
+    await assertFails(setDoc(doc(db, "HTVAData/student-c/LEARNING_ATTEMPTS/attempt-fake"), {
       attempt_id: "attempt-fake",
       owner_uid: "student-c",
       device_id: "device-c",
       status: "IN_PROGRESS",
       earned_automatic_score: 99
     }));
+    await assertFails(setDoc(doc(db, "HTVAData/device-c/LEARNING_ATTEMPTS/attempt-device-path"), {
+      attempt_id: "attempt-device-path",
+      owner_uid: "student-c",
+      device_id: "device-c",
+      status: "IN_PROGRESS"
+    }));
   });
 
   it("requires essay submissions to belong to an owned in-progress attempt", async () => {
     const db = studentDb("student-c");
-    await setDoc(doc(db, "HTVAData/device-c/LEARNING_ATTEMPTS/attempt-c"), {
+    await setDoc(doc(db, "HTVAData/student-c/LEARNING_ATTEMPTS/attempt-c"), {
       attempt_id: "attempt-c", owner_uid: "student-c", device_id: "device-c", status: "IN_PROGRESS"
     });
-    await assertSucceeds(setDoc(doc(db, "HTVAData/device-c/ESSAY_SUBMISSIONS/attempt-c_q1"), {
+    await assertSucceeds(setDoc(doc(db, "HTVAData/student-c/ESSAY_SUBMISSIONS/attempt-c_q1"), {
       submission_id: "attempt-c_q1", attempt_id: "attempt-c", owner_uid: "student-c",
       device_id: "device-c", question_id: "q1", answer_text: "My answer",
       maximum_score: 5, awarded_score: null, status: "PENDING_REVIEW",
       graded_at: null, teacher_feedback: null
     }));
-    await assertFails(setDoc(doc(db, "HTVAData/device-c/ESSAY_SUBMISSIONS/orphan_q1"), {
+    await assertFails(setDoc(doc(db, "HTVAData/student-c/ESSAY_SUBMISSIONS/orphan_q1"), {
       submission_id: "orphan_q1", attempt_id: "orphan", owner_uid: "student-c",
       device_id: "device-c", question_id: "q1", answer_text: "Orphan answer",
       maximum_score: 5, awarded_score: null, status: "PENDING_REVIEW",
