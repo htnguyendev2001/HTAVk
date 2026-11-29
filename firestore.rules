@@ -44,6 +44,11 @@ service cloud.firestore {
         ]);
     }
 
+    // CalculatorGame is a separate root collection with public read/write access.
+    match /CalculatorGame/{document=**} {
+      allow read, write: if true;
+    }
+
     // Teacher registry is provisioned by trusted administrators in Firebase Console.
     // No client may create, update, delete, enumerate or self-promote a teacher.
     match /HTVAData/_SYSTEM/TEACHERS/{teacherUid} {
