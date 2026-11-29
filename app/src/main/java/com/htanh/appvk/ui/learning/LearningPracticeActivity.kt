@@ -199,35 +199,44 @@ class LearningPracticeActivity : AppCompatActivity() {
             if (repository == null) {
                 Toast.makeText(this, R.string.exam_firebase_not_configured, Toast.LENGTH_LONG).show()
             } else {
-                runCatching {
-                    repository.createAttempt(
-                        exam = com.htanh.appvk.domain.learning.LearningExam(
-                            id = examId,
-                            name = intent.getStringExtra(EXTRA_SESSION_TITLE).orEmpty(),
-                            description = "",
-                            subjectId = "",
-                            durationMinutes = duration,
-                            type = com.htanh.appvk.domain.learning.ExamType.valueOf(sessionType),
-                            totalScore = intent.getDoubleExtra(EXTRA_TOTAL_SCORE, 0.0),
-                            isActive = true
-                        ),
-                        questionIds = questionIds,
-                        questionScores = examQuestionScores,
-                        questionTypes = questionIds.mapNotNull { id -> catalogQuestions[id]?.first?.let { id to it.type.name } }.toMap(),
-                        sessionEndAtEpochMillis = scheduledEnd
-                    )
-                }.onSuccess { started ->
-                    attemptId = started.id
-                    deadlineAtEpochMillis = started.deadlineAtEpochMillis ?: deadlineAtEpochMillis
-                    started.persistenceTask?.addOnFailureListener {
-                        Toast.makeText(applicationContext, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
+                submitButton.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        repository.ensureStudentSession()
+                        val started = repository.createAttempt(
+                            exam = com.htanh.appvk.domain.learning.LearningExam(
+                                id = examId,
+                                name = intent.getStringExtra(EXTRA_SESSION_TITLE).orEmpty(),
+                                description = "",
+                                subjectId = "",
+                                durationMinutes = duration,
+                                type = com.htanh.appvk.domain.learning.ExamType.valueOf(sessionType),
+                                totalScore = intent.getDoubleExtra(EXTRA_TOTAL_SCORE, 0.0),
+                                isActive = true
+                            ),
+                            questionIds = questionIds,
+                            questionScores = examQuestionScores,
+                            questionTypes = questionIds.mapNotNull { id -> catalogQuestions[id]?.first?.let { id to it.type.name } }.toMap(),
+                            sessionEndAtEpochMillis = scheduledEnd
+                        )
+                        attemptId = started.id
+                        deadlineAtEpochMillis = started.deadlineAtEpochMillis ?: deadlineAtEpochMillis
+                        started.persistenceTask?.addOnFailureListener {
+                            Toast.makeText(applicationContext, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
+                        }
+                    } catch (error: Exception) {
+                        sessionInitialized = false
+                        Toast.makeText(this@LearningPracticeActivity, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
+                    } finally {
+                        submitButton.isEnabled = true
+                        if (deadlineAtEpochMillis != null) startCountdown()
+                        updateTimer()
                     }
-                }.onFailure {
-                    Toast.makeText(this, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
                 }
             }
+        } else if (deadlineAtEpochMillis != null) {
+            startCountdown()
         }
-        if (deadlineAtEpochMillis != null) startCountdown()
         updateTimer()
     }
 
