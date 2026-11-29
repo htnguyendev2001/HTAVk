@@ -57,17 +57,35 @@ class ExamAttemptRepository(
             return created
         }
 
+    @Synchronized
     private fun ensureStudentUid(): Task<String>? {
         val auth = firebaseAuth ?: return null
-        auth.currentUser?.uid?.let { return Tasks.forResult(it) }
-        return auth.signInAnonymously().continueWith { task ->
-            if (!task.isSuccessful) {
-                throw task.exception ?: IllegalStateException("Anonymous authentication failed.")
+        auth.currentUser?.uid?.let { return com.google.android.gms.tasks.Tasks.forResult(it) }
+        studentUidTask?.let { return it }
+        val task = auth.signInAnonymously().continueWith { result ->
+            if (!result.isSuccessful) {
+                throw result.exception ?: IllegalStateException("Anonymous authentication failed.")
             }
-            requireNotNull(task.result?.user?.uid) { "Anonymous Firebase user is unavailable." }
+            requireNotNull(result.result?.user?.uid) { "Anonymous Firebase user is unavailable." }
         }
+        studentUidTask = task
+        task.addOnFailureListener {
+            synchronized(this) {
+                if (studentUidTask === task) studentUidTask = null
+            }
+        }
+        return task
     }
 
+    private fun afterAttemptCreated(attemptId: String, write: () -> Task<Void>): Task<Void> {
+        val creationTask = attemptCreationTasks[attemptId] ?: return write()
+        return creationTask.continueWithTask { result ->
+            if (!result.isSuccessful) {
+                throw result.exception ?: IllegalStateException("Attempt creation failed.")
+            }
+            write()
+        }
+    }
     private fun deviceRoot() = requireNotNull(firestore).collection(ROOT_COLLECTION).document(deviceId)
     private fun attempts() = deviceRoot().collection(ATTEMPTS)
     private fun essayAttempts() = deviceRoot().collection(ESSAY_ATTEMPTS)
