@@ -1,21 +1,78 @@
+name: Android CI
+
 on:
   push:
     branches:
+      - feat/htavk-kotlin-foundation
+      - feat/learning-content-pipeline
+      - feat/exams-practice-pipeline
       - main
-    paths:
-      - 'app/**'
-      - 'build.gradle'
-      - 'settings.gradle'
-      - 'gradle/**'
-      - 'gradle.properties'
   pull_request:
     branches:
+      - feat/htavk-kotlin-foundation
+      - master
       - main
-    paths:
-      - 'app/**'
-      - 'build.gradle'
-      - 'settings.gradle'
-      - 'gradle/**'
-      - 'gradle.properties'
+
+permissions:
+  contents: read
+
+# Keep only the newest verification run for a branch while developers are iterating.
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  verify:
+    name: Unit tests, debug build and Room instrumentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android 36 platform and build tools
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HTAVk-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Run Room instrumentation tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # New Android Emulator builds require explicit opt-in to TCG on runners without KVM.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest
+
+      - name: Compile instrumentation test APK
+        run: ./gradlew assembleDebugAndroidTest
