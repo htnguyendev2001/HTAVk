@@ -22,7 +22,9 @@ Anonymous authentication persists a Firebase user across normal app launches. Cl
 
 ## Compatible Firestore data contract
 
-The current path layout is retained to avoid a destructive data migration:
+New student records are UID-scoped. Firebase UID is the document ID for all new student data; Device ID remains metadata only. Previously created Device ID-keyed paths remain untouched and are never reassigned to a different UID.
+
+```
 
 ```
 HTVAData/
