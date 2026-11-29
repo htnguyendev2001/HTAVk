@@ -3,6 +3,7 @@ package com.htanh.appvk.data.repository
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.htanh.appvk.domain.learning.ExamSessionResult
@@ -10,6 +11,9 @@ import com.htanh.appvk.domain.learning.LearningExam
 import com.htanh.appvk.domain.learning.SessionAnswer
 import java.util.Date
 import java.util.UUID
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class StartedExamAttempt(
     val id: String,
@@ -20,8 +24,23 @@ data class StartedExamAttempt(
 class ExamAttemptRepository(
     context: Context,
     private val firestore: FirebaseFirestore?,
+    private val auth: FirebaseAuth?,
     private val historyStore: ExamHistoryStore
 ) {
+    private val authMutex = Mutex()
+
+    suspend fun ensureStudentSession(): String = authMutex.withLock {
+        val firebaseAuth = requireNotNull(auth) { "Firebase Authentication chưa được cấu hình." }
+        val current = firebaseAuth.currentUser
+        if (current != null && current.isAnonymous) return@withLock current.uid
+        if (current != null) throw IllegalStateException("App học sinh chỉ hỗ trợ Firebase Anonymous Authentication.")
+        firebaseAuth.signInAnonymously().await().user?.uid
+            ?: throw IllegalStateException("Không thể tạo phiên học sinh ẩn danh.")
+    }
+
+    private val studentUid: String
+        get() = requireNotNull(auth?.currentUser?.uid) { "Phiên học sinh chưa sẵn sàng." }
+
     private val preferences = context.applicationContext.getSharedPreferences(IDENTITY_PREFERENCES, MODE_PRIVATE)
 
     val deviceId: String
@@ -33,7 +52,7 @@ class ExamAttemptRepository(
             return created
         }
 
-    private fun deviceRoot() = requireNotNull(firestore).collection(ROOT_COLLECTION).document(deviceId)
+    private fun deviceRoot() = requireNotNull(firestore).collection(ROOT_COLLECTION).document(studentUid)
     private fun attempts() = deviceRoot().collection(ATTEMPTS)
     private fun essayAttempts() = deviceRoot().collection(ESSAY_ATTEMPTS)
     private fun essaySubmissions() = deviceRoot().collection(ESSAY_SUBMISSIONS)
@@ -68,6 +87,7 @@ class ExamAttemptRepository(
         val data = hashMapOf<String, Any?>(
             "attempt_id" to attemptId,
             "device_id" to deviceId,
+            "owner_uid" to studentUid,
             "exam_id" to exam.id,
             "exam_name" to exam.name,
             "exam_type" to exam.type.name,
@@ -80,13 +100,14 @@ class ExamAttemptRepository(
             "maximum_score" to exam.totalScore,
             "grading_status" to if (hasEssay) "PENDING_REVIEW" else "NOT_REQUIRED"
         )
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
+        val root = database.collection(ROOT_COLLECTION).document(studentUid)
         val batch = database.batch()
         batch.set(root.collection(ATTEMPTS).document(attemptId), data)
         if (hasEssay) {
             batch.set(root.collection(ESSAY_ATTEMPTS).document(attemptId), hashMapOf(
                 "attempt_id" to attemptId,
                 "device_id" to deviceId,
+                "owner_uid" to studentUid,
                 "exam_id" to exam.id,
                 "exam_name" to exam.name,
                 "status" to "IN_PROGRESS",
@@ -117,13 +138,14 @@ class ExamAttemptRepository(
         val answerData = hashMapOf<String, Any?>(
             "question_id" to answer.questionId,
             "device_id" to deviceId,
+            "owner_uid" to studentUid,
             "question_type" to questionType,
             "selected_option_id" to answer.selectedOptionId,
             "essay_text" to answer.essayText,
             "maximum_score" to maximumScore,
             "updated_at" to FieldValue.serverTimestamp()
         )
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
+        val root = database.collection(ROOT_COLLECTION).document(studentUid)
         val attempt = root.collection(ATTEMPTS).document(attemptId)
         val batch = database.batch()
         batch.set(attempt.collection(ANSWERS).document(answer.questionId), answerData)
@@ -134,6 +156,7 @@ class ExamAttemptRepository(
                     "submission_id" to "${attemptId}_${answer.questionId}",
                     "attempt_id" to attemptId,
                     "device_id" to deviceId,
+                    "owner_uid" to studentUid,
                     "exam_id" to examId,
                     "question_id" to answer.questionId,
                     "answer_text" to answer.essayText.orEmpty(),
@@ -192,6 +215,7 @@ class ExamAttemptRepository(
                 hashMapOf(
                     "question_id" to answer.questionId,
                     "device_id" to deviceId,
+                    "owner_uid" to studentUid,
                     "question_type" to type,
                     "selected_option_id" to answer.selectedOptionId,
                     "essay_text" to answer.essayText,
@@ -207,6 +231,7 @@ class ExamAttemptRepository(
                         "submission_id" to "${attemptId}_${answer.questionId}",
                         "attempt_id" to attemptId,
                         "device_id" to deviceId,
+                        "owner_uid" to studentUid,
                         "exam_id" to examId,
                         "question_id" to answer.questionId,
                         "answer_text" to answer.essayText.orEmpty(),
