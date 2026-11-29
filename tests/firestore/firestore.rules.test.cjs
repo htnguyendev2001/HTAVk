@@ -20,6 +20,7 @@ const paths = {
   attempt: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a",
   answer: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a/ANSWERS/q1",
   essay: "HTVAData/device-a/ESSAY_SUBMISSIONS/attempt-a_qEssay",
+  legacyEssay: "HTVAData/legacy-device/ESSAY_SUBMISSIONS/legacy-attempt_qEssay",
   teacher: "HTVAData/_SYSTEM/TEACHERS/teacher-active",
   inactiveTeacher: "HTVAData/_SYSTEM/TEACHERS/teacher-disabled"
 };
@@ -78,6 +79,18 @@ beforeEach(async () => {
       attempt_id: "legacy-attempt",
       device_id: "legacy-device",
       status: "SUBMITTED"
+    });
+    await setDoc(doc(db, paths.legacyEssay), {
+      submission_id: "legacy-attempt_qEssay",
+      attempt_id: "legacy-attempt",
+      device_id: "legacy-device",
+      question_id: "qEssay",
+      answer_text: "Legacy student essay",
+      maximum_score: 4,
+      awarded_score: null,
+      status: "PENDING_REVIEW",
+      graded_at: null,
+      teacher_feedback: null
     });
     await setDoc(doc(db, paths.teacher), {
       role: "TEACHER",
@@ -182,6 +195,27 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     const db = teacherDb("teacher-disabled");
     await assertFails(getDoc(doc(db, paths.attempt)));
     await assertFails(getDoc(doc(db, paths.essay)));
+  });
+
+  it("allows active teachers to grade legacy Firestore submissions without claiming student ownership", async () => {
+    const db = teacherDb();
+    await assertSucceeds(updateDoc(doc(db, paths.legacyEssay), {
+      awarded_score: 3,
+      status: "GRADED",
+      graded_by: "teacher-active",
+      graded_at: serverTimestamp(),
+      teacher_feedback: "Reviewed legacy response"
+    }));
+    await assertSucceeds(setDoc(doc(db, paths.legacyEssay + "/GRADING_HISTORY/history-legacy"), {
+      submission_id: "legacy-attempt_qEssay",
+      attempt_id: "legacy-attempt",
+      owner_uid: null,
+      awarded_score: 3,
+      maximum_score: 4,
+      graded_by: "teacher-active",
+      graded_at: serverTimestamp(),
+      teacher_feedback: "Reviewed legacy response"
+    }));
   });
 
   it("denies teachers whose Firebase email is not verified", async () => {
