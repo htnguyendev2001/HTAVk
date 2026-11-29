@@ -165,6 +165,11 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     await assertFails(getDoc(doc(db, paths.essay)));
   });
 
+  it("denies teachers whose Firebase email is not verified", async () => {
+    const db = testEnv.authenticatedContext("teacher-active", { email_verified: false }).firestore();
+    await assertFails(getDoc(doc(db, paths.attempt)));
+  });
+
   it("does not allow teachers to modify student answer content", async () => {
     const db = teacherDb();
     await assertFails(updateDoc(doc(db, paths.essay), {
