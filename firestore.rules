@@ -158,9 +158,19 @@ service cloud.firestore {
           || (isAnonymousStudent()
             && get(/databases/$(database)/documents/HTVAData/$(deviceId)/ESSAY_SUBMISSIONS/$(submissionId)).data.owner_uid == request.auth.uid);
 
+        function parentSubmissionPath() {
+          return /databases/$(database)/documents/HTVAData/$(deviceId)/ESSAY_SUBMISSIONS/$(submissionId);
+        }
+
         allow create: if isActiveTeacher()
+          && exists(parentSubmissionPath())
           && request.resource.data.graded_by == request.auth.uid
-          && request.resource.data.awarded_score is number;
+          && request.resource.data.owner_uid == get(parentSubmissionPath()).data.owner_uid
+          && request.resource.data.attempt_id == get(parentSubmissionPath()).data.attempt_id
+          && request.resource.data.awarded_score is number
+          && request.resource.data.awarded_score >= 0
+          && request.resource.data.awarded_score <= get(parentSubmissionPath()).data.maximum_score
+          && request.resource.data.graded_at is timestamp;
 
         allow update, delete: if false;
       }
