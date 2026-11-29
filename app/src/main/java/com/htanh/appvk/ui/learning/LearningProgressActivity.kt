@@ -54,9 +54,10 @@ class LearningProgressActivity : AppCompatActivity() {
         items: List<ExamHistoryItem>,
         cloudItems: List<CloudAttemptDetail>
     ): String = buildString {
+        val localItems = items.filter { it.syncStatus != "SYNCED" }
         append(getString(R.string.progress_history_heading))
         append("\n\n")
-        if (items.isEmpty()) {
+        if (localItems.isEmpty() && cloudItems.isEmpty()) {
             append(getString(R.string.progress_history_empty))
             append("\n")
         }
@@ -92,7 +93,12 @@ class LearningProgressActivity : AppCompatActivity() {
                 if (index < cloudItems.lastIndex) append("\n\n")
             }
         }
-        items.forEachIndexed { index, item ->
+        if (localItems.isNotEmpty()) {
+            if (cloudItems.isNotEmpty()) append("\n\n")
+            append("LỊCH SỬ CHƯA ĐỒNG BỘ TRÊN THIẾT BỊ")
+            append("\n\n")
+        }
+        localItems.forEachIndexed { index, item ->
             append(index + 1)
             append(". ")
             append(item.examName.ifBlank { item.examId })
@@ -127,7 +133,7 @@ class LearningProgressActivity : AppCompatActivity() {
             if (item.autoSubmitted) {
                 append(" • Tự động nộp")
             }
-            if (index < items.lastIndex) append("\n\n")
+            if (index < localItems.lastIndex) append("\n\n")
         }
     }
 }
