@@ -36,7 +36,12 @@ service cloud.firestore {
       return isAnonymousStudent()
         && request.resource.data.owner_uid == request.auth.uid
         && request.resource.data.device_id == deviceId
-        && request.resource.data.attempt_id == documentId;
+        && request.resource.data.attempt_id == documentId
+        && request.resource.data.status == "IN_PROGRESS"
+        && !request.resource.data.keys().hasAny([
+          "earned_automatic_score", "earned_final_score", "awarded_score",
+          "graded_by", "graded_at", "teacher_feedback"
+        ]);
     }
 
     // Teacher registry is provisioned by trusted administrators in Firebase Console.
@@ -59,9 +64,9 @@ service cloud.firestore {
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "submitted_at", "auto_submitted",
-            "earned_automatic_score", "maximum_score", "correct_count",
+            "earned_automatic_score", "correct_count",
             "incorrect_count", "unanswered_count", "pending_essay_count",
-            "grading_status", "updated_at"
+            "updated_at"
           ])
         ) || (
           isActiveTeacher()
@@ -103,13 +108,14 @@ service cloud.firestore {
       allow get, list: if isActiveTeacher() || ownsResource();
 
       allow create: if validStudentCreate(deviceId, attemptId)
+        && request.resource.data.status == "IN_PROGRESS"
         && request.resource.data.grading_status == "NOT_SUBMITTED";
 
       allow update: if ownsResource()
         && request.resource.data.owner_uid == resource.data.owner_uid
         && request.resource.data.device_id == deviceId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "status", "submitted_at", "grading_status", "pending_submission_count"
+          "status", "submitted_at"
         ]);
 
       allow delete: if false;
@@ -123,6 +129,7 @@ service cloud.firestore {
         && request.resource.data.awarded_score == null
         && request.resource.data.graded_at == null
         && request.resource.data.teacher_feedback == null
+        && !request.resource.data.keys().hasAny(["graded_by"])
         && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"];
 
       allow update: if (
