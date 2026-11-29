@@ -326,13 +326,17 @@ class ExamAttemptRepository(
     suspend fun loadOwnCloudHistory(): List<CloudAttemptDetail> {
         if (firestore == null) return emptyList()
         val uid = ensureStudentUid()?.await() ?: return emptyList()
-        val root = requireNotNull(firestore).collection(ROOT_COLLECTION).document(uid)
-        val attemptSnapshot = root.collection(ATTEMPTS).whereEqualTo("owner_uid", uid).get().await()
+        val database = requireNotNull(firestore)
+        val attemptSnapshot = database.collectionGroup(ATTEMPTS)
+            .whereEqualTo("owner_uid", uid)
+            .get()
+            .await()
         return attemptSnapshot.documents.map { attempt ->
             val answerSnapshot = attempt.reference.collection(ANSWERS).get().await()
-            val essaySnapshot = root.collection(ESSAY_SUBMISSIONS)
+            val essaySnapshot = database.collectionGroup(ESSAY_SUBMISSIONS)
                 .whereEqualTo("owner_uid", uid)
                 .whereEqualTo("attempt_id", attempt.id)
+                .whereEqualTo("device_id", attempt.getString("device_id"))
                 .get()
                 .await()
             val answers = answerSnapshot.documents.map { answer ->
