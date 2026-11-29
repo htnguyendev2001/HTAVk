@@ -7,11 +7,23 @@ on:
       - feat/learning-content-pipeline
       - feat/exams-practice-pipeline
       - main
+    paths:
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle/**"
+      - "gradle.properties"
   pull_request:
     branches:
       - feat/htavk-kotlin-foundation
       - master
       - main
+    paths:
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle/**"
+      - "gradle.properties"
 
 permissions:
   contents: read
