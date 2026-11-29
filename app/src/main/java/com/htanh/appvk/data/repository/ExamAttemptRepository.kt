@@ -220,6 +220,7 @@ class ExamAttemptRepository(
         examId: String,
         answers: List<SessionAnswer>,
         questionTypes: Map<String, String>,
+        questionContents: Map<String, String>,
         questionScores: Map<String, Double>,
         result: ExamSessionResult,
         autoSubmitted: Boolean
@@ -261,6 +262,7 @@ class ExamAttemptRepository(
                     attempt.collection(ANSWERS).document(answer.questionId),
                     hashMapOf(
                         "question_id" to answer.questionId,
+                        "question_content" to questionContents[answer.questionId].orEmpty(),
                         "owner_uid" to ownerUid,
                         "device_id" to deviceId,
                         "question_type" to type,
@@ -280,6 +282,7 @@ class ExamAttemptRepository(
                         "device_id" to deviceId,
                         "exam_id" to examId,
                         "question_id" to answer.questionId,
+                        "question_content" to questionContents[answer.questionId].orEmpty(),
                         "answer_text" to answer.essayText.orEmpty(),
                         "maximum_score" to maxScore,
                         "awarded_score" to null,
