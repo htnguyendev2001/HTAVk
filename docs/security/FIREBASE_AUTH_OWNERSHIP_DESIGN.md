@@ -5,7 +5,7 @@ Status: implementation in progress on `feature/anonymous-auth-firestore-ownershi
 ## Approved decisions
 
 - HTVA Vk and HTVA Ck use the same Firebase project: `nike-fbbd4`.
-- HTVA Vk uses Firebase Anonymous Authentication. The learner does not see a login or registration screen.
+- HTVA Vk uses Firebase Anonymous Authentication (`firebase-auth:22.3.1`, retained for minSdk 21 compatibility). The learner does not see a login or registration screen.
 - HTVA Ck uses Firebase Authentication Email/Password for teachers.
 - Firestore is accessed directly by both Android applications.
 - Teacher authorization is enforced by a teacher registry document and Firestore Security Rules.
