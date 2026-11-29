@@ -63,6 +63,9 @@ jobs:
 
       - name: Run Room instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # New Android Emulator builds require explicit opt-in to TCG on runners without KVM.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -70,5 +73,6 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
+
       - name: Compile instrumentation test APK
         run: ./gradlew assembleDebugAndroidTest
