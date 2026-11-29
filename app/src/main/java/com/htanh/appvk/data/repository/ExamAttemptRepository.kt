@@ -135,25 +135,29 @@ class ExamAttemptRepository(
         maximumScore: Double
     ): Task<Void>? {
         val database = firestore ?: return null
-        val answerData = hashMapOf<String, Any?>(
-            "question_id" to answer.questionId,
-            "device_id" to deviceId,
-            "question_type" to questionType,
-            "selected_option_id" to answer.selectedOptionId,
-            "essay_text" to answer.essayText,
-            "maximum_score" to maximumScore,
-            "updated_at" to FieldValue.serverTimestamp()
-        )
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
-        val attempt = root.collection(ATTEMPTS).document(attemptId)
-        val batch = database.batch()
-        batch.set(attempt.collection(ANSWERS).document(answer.questionId), answerData)
-        if (questionType == "ESSAY") {
-            batch.set(
-                root.collection(ESSAY_SUBMISSIONS).document("${attemptId}_${answer.questionId}"),
-                hashMapOf(
-                    "submission_id" to "${attemptId}_${answer.questionId}",
+        val authTask = ensureStudentUid() ?: return null
+        return authTask.continueWithTask { authResult ->
+            val ownerUid = authResult.result
+            val answerData = hashMapOf<String, Any?>(
+                "question_id" to answer.questionId,
+                "owner_uid" to ownerUid,
+                "device_id" to deviceId,
+                "question_type" to questionType,
+                "selected_option_id" to answer.selectedOptionId,
+                "essay_text" to answer.essayText,
+                "maximum_score" to maximumScore,
+                "updated_at" to FieldValue.serverTimestamp()
+            )
+            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val attempt = root.collection(ATTEMPTS).document(attemptId)
+            val batch = database.batch()
+            batch.set(attempt.collection(ANSWERS).document(answer.questionId), answerData)
+            if (questionType == "ESSAY") {
+                val submissionId = "${attemptId}_${answer.questionId}"
+                batch.set(root.collection(ESSAY_SUBMISSIONS).document(submissionId), hashMapOf(
+                    "submission_id" to submissionId,
                     "attempt_id" to attemptId,
+                    "owner_uid" to ownerUid,
                     "device_id" to deviceId,
                     "exam_id" to examId,
                     "question_id" to answer.questionId,
@@ -164,12 +168,11 @@ class ExamAttemptRepository(
                     "updated_at" to FieldValue.serverTimestamp(),
                     "graded_at" to null,
                     "teacher_feedback" to null
-                )
-            )
+                ))
+            }
+            batch.commit()
         }
-        return batch.commit()
     }
-
     fun submitAttempt(
         attemptId: String,
         examId: String,
