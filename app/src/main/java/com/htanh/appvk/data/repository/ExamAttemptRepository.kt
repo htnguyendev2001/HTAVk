@@ -330,7 +330,7 @@ class ExamAttemptRepository(
         return task
     }
     suspend fun loadOwnCloudHistory(): List<CloudAttemptDetail> {
-        val database = firestore ?: return emptyList()
+        if (firestore == null) return emptyList()
         val uid = ensureStudentUid()?.await() ?: return emptyList()
         val attemptSnapshot = attempts().whereEqualTo("owner_uid", uid).get().await()
         return attemptSnapshot.documents.map { attempt ->
@@ -367,7 +367,11 @@ class ExamAttemptRepository(
                 examId = attempt.getString("exam_id").orEmpty(),
                 examName = attempt.getString("exam_name").orEmpty(),
                 status = attempt.getString("status").orEmpty(),
-                gradingStatus = attempt.getString("grading_status").orEmpty(),
+                gradingStatus = when {
+                    essays.any { it.status == "PENDING_REVIEW" } -> "PENDING_REVIEW"
+                    essays.any { it.status == "GRADED" } -> "GRADED"
+                    else -> attempt.getString("grading_status").orEmpty()
+                },
                 submittedAtMillis = submittedAt,
                 automaticScore = automaticScore,
                 maximumScore = attempt.getDouble("maximum_score") ?: 0.0,
