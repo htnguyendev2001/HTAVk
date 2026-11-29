@@ -77,10 +77,12 @@ class LearningProgressActivity : AppCompatActivity() {
                 append(item.gradingStatus.ifBlank { item.status })
                 item.answers.forEach { answer ->
                     append("\n   • Câu ${answer.questionId}: ")
+                    if (answer.questionContent.isNotBlank()) append(answer.questionContent + " — ")
                     append(answer.essayText?.takeIf(String::isNotBlank) ?: answer.selectedOptionId.orEmpty())
                 }
                 item.essays.forEach { essay ->
                     append("\n   Tự luận ${essay.questionId}: ")
+                    if (essay.questionContent.isNotBlank()) append(essay.questionContent + " — ")
                     append(if (essay.status == "GRADED") "Đã chấm %.2f / %.2f".format(Locale("vi", "VN"), essay.awardedScore ?: 0.0, essay.maximumScore) else "Đang chờ chấm")
                     essay.teacherFeedback?.takeIf(String::isNotBlank)?.let {
                         append("\n   Nhận xét: ")
