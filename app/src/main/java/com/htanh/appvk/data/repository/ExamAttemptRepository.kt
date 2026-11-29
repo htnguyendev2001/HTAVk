@@ -333,12 +333,15 @@ class ExamAttemptRepository(
             .await()
         return attemptSnapshot.documents.map { attempt ->
             val answerSnapshot = attempt.reference.collection(ANSWERS).get().await()
-            val essaySnapshot = database.collectionGroup(ESSAY_SUBMISSIONS)
+            val studentRoot = requireNotNull(attempt.reference.parent.parent)
+            val essaySnapshot = studentRoot.collection(ESSAY_SUBMISSIONS)
                 .whereEqualTo("owner_uid", uid)
-                .whereEqualTo("attempt_id", attempt.id)
-                .whereEqualTo("device_id", attempt.getString("device_id"))
                 .get()
                 .await()
+            val essaysForAttempt = essaySnapshot.documents.filter {
+                it.getString("attempt_id") == attempt.id
+                    && it.getString("device_id") == attempt.getString("device_id")
+            }
             val answers = answerSnapshot.documents.map { answer ->
                 CloudAnswerDetail(
                     questionId = answer.getString("question_id").orEmpty(),
@@ -348,7 +351,7 @@ class ExamAttemptRepository(
                     essayText = answer.getString("essay_text")
                 )
             }
-            val essays = essaySnapshot.documents.map { essay ->
+            val essays = essaysForAttempt.map { essay ->
                 CloudEssayDetail(
                     questionId = essay.getString("question_id").orEmpty(),
                     questionContent = essay.getString("question_content").orEmpty(),
