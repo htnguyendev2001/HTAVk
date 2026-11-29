@@ -3,6 +3,7 @@ package com.htanh.appvk
 import android.app.Application
 import androidx.room.Room
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.htanh.appvk.data.local.LearningDatabase
 import com.htanh.appvk.data.remote.sheets.GoogleSheetsRemoteDataSource
@@ -38,6 +39,7 @@ class HtavkApplication : Application() {
 
         examHistoryStore = ExamHistoryStore(applicationContext)
         val firebaseApp = FirebaseApp.initializeApp(applicationContext)
+        val firebaseAuth = firebaseApp?.let { FirebaseAuth.getInstance(it) }
         val firestore = if (firebaseApp != null) {
             AppCheckProviderInstaller.install(firebaseApp)
             FirebaseFirestore.getInstance(firebaseApp)
@@ -47,6 +49,7 @@ class HtavkApplication : Application() {
         examAttemptRepository = ExamAttemptRepository(
             context = applicationContext,
             firestore = firestore,
+            firebaseAuth = firebaseAuth,
             historyStore = examHistoryStore
         )
     }
