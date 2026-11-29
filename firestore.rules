@@ -57,6 +57,7 @@ service cloud.firestore {
         match /ANSWERS/{questionId} {
           allow read: if isAnonymousStudent(studentUid) || isActiveTeacher();
           allow create, update: if validStudentDocument(studentUid)
+            && get(/databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(attemptId)).data.status == "IN_PROGRESS"
             && request.resource.data.question_id == questionId
             && request.resource.data.owner_uid == studentUid;
           allow delete: if false;
@@ -72,6 +73,8 @@ service cloud.firestore {
             isAnonymousStudent(studentUid)
             && resource.data.owner_uid == studentUid
             && request.resource.data.owner_uid == studentUid
+            && resource.data.status == "IN_PROGRESS"
+            && request.resource.data.status == "SUBMITTED"
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               "status", "submitted_at", "pending_submission_count"
             ])
