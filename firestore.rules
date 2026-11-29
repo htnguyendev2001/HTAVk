@@ -34,17 +34,24 @@ service cloud.firestore {
         allow create: if validStudentDocument(studentUid)
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.status == "IN_PROGRESS";
-        allow update: if isAnonymousStudent(studentUid)
-          && resource.data.owner_uid == studentUid
-          && request.resource.data.owner_uid == studentUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "status", "submitted_at", "auto_submitted",
-            "earned_automatic_score", "maximum_score", "correct_count",
-            "incorrect_count", "unanswered_count", "pending_essay_count",
-            "updated_at"
-          ])
-          && resource.data.status == "IN_PROGRESS"
-          && request.resource.data.status == "SUBMITTED";
+        allow update: if (
+            isAnonymousStudent(studentUid)
+            && resource.data.owner_uid == studentUid
+            && request.resource.data.owner_uid == studentUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "submitted_at", "auto_submitted",
+              "earned_automatic_score", "correct_count",
+              "incorrect_count", "unanswered_count", "pending_essay_count",
+              "updated_at"
+            ])
+            && resource.data.status == "IN_PROGRESS"
+            && request.resource.data.status == "SUBMITTED"
+          ) || (
+            isActiveTeacher()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "grading_status", "pending_essay_count", "updated_at"
+            ])
+          );
         allow delete: if false;
 
         match /ANSWERS/{questionId} {
@@ -61,12 +68,19 @@ service cloud.firestore {
         allow create: if validStudentDocument(studentUid)
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.grading_status == "NOT_SUBMITTED";
-        allow update: if isAnonymousStudent(studentUid)
-          && resource.data.owner_uid == studentUid
-          && request.resource.data.owner_uid == studentUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "status", "submitted_at", "grading_status", "pending_submission_count"
-          ]);
+        allow update: if (
+            isAnonymousStudent(studentUid)
+            && resource.data.owner_uid == studentUid
+            && request.resource.data.owner_uid == studentUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "submitted_at", "pending_submission_count"
+            ])
+          ) || (
+            isActiveTeacher()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "grading_status", "pending_submission_count"
+            ])
+          );
         allow delete: if false;
       }
 
