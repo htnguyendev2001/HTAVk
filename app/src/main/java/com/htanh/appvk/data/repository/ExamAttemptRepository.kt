@@ -329,6 +329,55 @@ class ExamAttemptRepository(
         }
         return task
     }
+    suspend fun loadOwnCloudHistory(): List<CloudAttemptDetail> {
+        val database = firestore ?: return emptyList()
+        val uid = ensureStudentUid()?.await() ?: return emptyList()
+        val attemptSnapshot = attempts().whereEqualTo("owner_uid", uid).get().await()
+        return attemptSnapshot.documents.map { attempt ->
+            val answerSnapshot = attempt.reference.collection(ANSWERS).get().await()
+            val essaySnapshot = essaySubmissions()
+                .whereEqualTo("owner_uid", uid)
+                .whereEqualTo("attempt_id", attempt.id)
+                .get()
+                .await()
+            val answers = answerSnapshot.documents.map { answer ->
+                CloudAnswerDetail(
+                    questionId = answer.getString("question_id").orEmpty(),
+                    questionType = answer.getString("question_type").orEmpty(),
+                    selectedOptionId = answer.getString("selected_option_id"),
+                    essayText = answer.getString("essay_text")
+                )
+            }
+            val essays = essaySnapshot.documents.map { essay ->
+                CloudEssayDetail(
+                    questionId = essay.getString("question_id").orEmpty(),
+                    answerText = essay.getString("answer_text").orEmpty(),
+                    maximumScore = essay.getDouble("maximum_score") ?: 0.0,
+                    awardedScore = essay.getDouble("awarded_score"),
+                    status = essay.getString("status").orEmpty(),
+                    teacherFeedback = essay.getString("teacher_feedback")
+                )
+            }
+            val automaticScore = attempt.getDouble("earned_automatic_score") ?: 0.0
+            val gradedEssayScore = essays.filter { it.status == "GRADED" }.sumOf { it.awardedScore ?: 0.0 }
+            val submittedAt = attempt.getTimestamp("submitted_at")?.toDate()?.time
+                ?: attempt.getTimestamp("started_at")?.toDate()?.time ?: 0L
+            CloudAttemptDetail(
+                attemptId = attempt.id,
+                examId = attempt.getString("exam_id").orEmpty(),
+                examName = attempt.getString("exam_name").orEmpty(),
+                status = attempt.getString("status").orEmpty(),
+                gradingStatus = attempt.getString("grading_status").orEmpty(),
+                submittedAtMillis = submittedAt,
+                automaticScore = automaticScore,
+                maximumScore = attempt.getDouble("maximum_score") ?: 0.0,
+                finalScore = automaticScore + gradedEssayScore,
+                answers = answers,
+                essays = essays
+            )
+        }.sortedByDescending { it.submittedAtMillis }
+    }
+
     companion object {
         const val ROOT_COLLECTION = "HTVAData"
         const val ATTEMPTS = "LEARNING_ATTEMPTS"
