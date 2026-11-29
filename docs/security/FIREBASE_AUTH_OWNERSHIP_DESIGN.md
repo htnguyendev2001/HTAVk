@@ -1,6 +1,6 @@
 # Firebase Authentication & Firestore Ownership Design
 
-Status: implementation in progress on `feature/anonymous-auth-firestore-ownership`.
+Status: UID-scoped student data implementation on `feature/firebase-anonymous-student-security-20261129`.
 
 ## Approved decisions
 
@@ -28,7 +28,7 @@ New student records are UID-scoped. Firebase UID is the document ID for all new 
 
 ```
 HTVAData/
-  {deviceId}/
+  {anonymousUid}/
     LEARNING_ATTEMPTS/{attemptId}
       owner_uid
       device_id
