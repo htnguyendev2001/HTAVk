@@ -10,7 +10,11 @@ const {
   getDoc,
   setDoc,
   updateDoc,
-  serverTimestamp
+  serverTimestamp,
+  collectionGroup,
+  where,
+  query,
+  getDocs
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-htva-auth";
@@ -170,6 +174,18 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     await assertFails(getDoc(doc(anonymousDb, paths.attempt)));
     await assertFails(getDoc(doc(studentDb("student-a"), "HTVAData/legacy-device/LEARNING_ATTEMPTS/legacy-attempt")));
     await assertFails(getDoc(doc(studentDb("student-a"), paths.legacyEssay)));
+  });
+
+  it("allows teacher collection-group inbox queries and requires owner filters for student queries", async () => {
+    const teacher = teacherDb();
+    const teacherQuery = query(collectionGroup(teacher, "LEARNING_ATTEMPTS"), where("status", "==", "SUBMITTED"));
+    const teacherResults = await assertSucceeds(getDocs(teacherQuery));
+    if (teacherResults.empty) throw new Error("Expected submitted attempts in teacher inbox.");
+
+    const student = studentDb("student-a");
+    const ownQuery = query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("owner_uid", "==", "student-a"));
+    await assertSucceeds(getDocs(ownQuery));
+    await assertFails(getDocs(query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("status", "==", "SUBMITTED"))));
   });
 
   it("does not allow students to edit grading fields or self-provision as teachers", async () => {
