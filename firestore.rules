@@ -78,7 +78,7 @@ service cloud.firestore {
           isActiveTeacher()
           && resource.data.status == "SUBMITTED"
           && request.resource.data.owner_uid == resource.data.owner_uid
-          && request.resource.data.device_id == studentUid
+          && request.resource.data.device_id == resource.data.device_id
           && request.resource.data.attempt_id == attemptId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "earned_final_score", "grading_status", "graded_at", "updated_at"
@@ -121,7 +121,7 @@ service cloud.firestore {
         && resource.data.status == "IN_PROGRESS"
         && request.resource.data.status == "SUBMITTED"
         && request.resource.data.owner_uid == resource.data.owner_uid
-        && request.resource.data.device_id == studentUid
+        && request.resource.data.device_id == resource.data.device_id
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "status", "submitted_at"
         ]);
