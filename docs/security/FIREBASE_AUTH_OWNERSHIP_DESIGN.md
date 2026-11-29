@@ -122,3 +122,9 @@ To revoke access, set `status = DISABLED` and disable the Firebase Authenticatio
 ## Deployment safety
 
 The repository rules file is not automatically deployed to the Firebase project. Do not deploy production rules until the test matrix above passes in Firebase Emulator Suite. No production data is migrated or deleted by this implementation.
+
+## Trust limitations
+
+- `question_content`, question scores and automatic MCQ scores are supplied by the student client from its cached Google Sheets catalog. They are useful snapshots for teacher review, but are not server-authenticated source-of-truth values.
+- Firestore Rules protect cross-student confidentiality and prevent students from writing teacher grading fields. They do not prove that a client-calculated MCQ score or prompt snapshot is genuine.
+- Do not describe this design as anti-cheat or use client-calculated scores as authoritative for high-stakes examinations without an independently trusted grading source.
