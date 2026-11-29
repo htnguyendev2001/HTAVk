@@ -112,6 +112,8 @@ service cloud.firestore {
         && request.resource.data.grading_status == "NOT_SUBMITTED";
 
       allow update: if ownsResource()
+        && resource.data.status == "IN_PROGRESS"
+        && request.resource.data.status == "SUBMITTED"
         && request.resource.data.owner_uid == resource.data.owner_uid
         && request.resource.data.device_id == deviceId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
