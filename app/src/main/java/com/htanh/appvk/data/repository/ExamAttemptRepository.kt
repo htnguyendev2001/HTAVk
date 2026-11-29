@@ -60,7 +60,10 @@ class ExamAttemptRepository(
     @Synchronized
     private fun ensureStudentUid(): Task<String>? {
         val auth = firebaseAuth ?: return null
-        auth.currentUser?.uid?.let { return com.google.android.gms.tasks.Tasks.forResult(it) }
+        auth.currentUser?.let { current ->
+            if (!current.isAnonymous) throw IllegalStateException("HTVA Vk requires Firebase Anonymous Authentication.")
+            return com.google.android.gms.tasks.Tasks.forResult(current.uid)
+        }
         studentUidTask?.let { return it }
         val task = auth.signInAnonymously().continueWith { result ->
             if (!result.isSuccessful) {
@@ -86,10 +89,6 @@ class ExamAttemptRepository(
             write()
         }
     }
-    private fun deviceRoot() = requireNotNull(firestore).collection(ROOT_COLLECTION).document(deviceId)
-    private fun attempts() = deviceRoot().collection(ATTEMPTS)
-    private fun essayAttempts() = deviceRoot().collection(ESSAY_ATTEMPTS)
-    private fun essaySubmissions() = deviceRoot().collection(ESSAY_SUBMISSIONS)
 
     fun createAttempt(
         exam: LearningExam,
@@ -137,7 +136,7 @@ class ExamAttemptRepository(
                 "maximum_score" to exam.totalScore,
                 "grading_status" to if (hasEssay) "PENDING_REVIEW" else "NOT_REQUIRED"
             )
-            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val root = database.collection(ROOT_COLLECTION).document(ownerUid)
             val batch = database.batch()
             batch.set(root.collection(ATTEMPTS).document(attemptId), data)
             if (hasEssay) {
@@ -189,7 +188,7 @@ class ExamAttemptRepository(
                 "maximum_score" to maximumScore,
                 "updated_at" to FieldValue.serverTimestamp()
             )
-            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val root = database.collection(ROOT_COLLECTION).document(ownerUid)
             val attempt = root.collection(ATTEMPTS).document(attemptId)
             val batch = database.batch()
             batch.set(attempt.collection(ANSWERS).document(answer.questionId), answerData)
@@ -252,7 +251,7 @@ class ExamAttemptRepository(
         val task = authTask.continueWithTask { authResult ->
             val ownerUid = authResult.result
             afterAttemptCreated(attemptId) {
-            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val root = database.collection(ROOT_COLLECTION).document(ownerUid)
             val batch = database.batch()
             val attempt = root.collection(ATTEMPTS).document(attemptId)
             answers.forEach { answer ->
@@ -327,10 +326,11 @@ class ExamAttemptRepository(
     suspend fun loadOwnCloudHistory(): List<CloudAttemptDetail> {
         if (firestore == null) return emptyList()
         val uid = ensureStudentUid()?.await() ?: return emptyList()
-        val attemptSnapshot = attempts().whereEqualTo("owner_uid", uid).get().await()
+        val root = requireNotNull(firestore).collection(ROOT_COLLECTION).document(uid)
+        val attemptSnapshot = root.collection(ATTEMPTS).whereEqualTo("owner_uid", uid).get().await()
         return attemptSnapshot.documents.map { attempt ->
             val answerSnapshot = attempt.reference.collection(ANSWERS).get().await()
-            val essaySnapshot = essaySubmissions()
+            val essaySnapshot = root.collection(ESSAY_SUBMISSIONS)
                 .whereEqualTo("owner_uid", uid)
                 .whereEqualTo("attempt_id", attempt.id)
                 .get()
