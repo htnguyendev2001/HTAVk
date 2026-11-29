@@ -45,12 +45,15 @@ HTVA Vk is a learning, practice and self-assessment app. Product areas include s
 Preserve these decisions unless the project owner explicitly changes them:
 
 - Public learning content is sourced from Google Sheets.
-- Firebase Authentication, Firestore and Firebase Storage support user-specific app data/services.
-- Room is used for offline/local caching.
+- HTVA Vk and HTVA Ck use the same Firebase project `nike-fbbd4` and connect directly to Cloud Firestore.
+- HTVA Vk uses Firebase Anonymous Authentication silently; students do not see a login screen.
+- The Firebase UID is the student authorization identity. The existing installation Device ID is metadata only and must never authorize reads.
+- HTVA Ck is the separate teacher app. Teachers use Firebase Email/Password and an active Teacher Registry record to view submissions and grade essays.
+- Teacher accounts are provisioned by an administrator through Firebase Console; grading is performed in App Ck, not Firebase Console.
+- Room is used for offline/local learning-content caching.
 - No custom backend and no Firebase Cloud Functions.
-- User-specific records are isolated by Firebase UID and protected by ownership checks.
+- User-specific records are isolated by Firebase UID and protected by Firestore ownership checks.
 - Public MCQ answers are accepted; there is no anti-cheat requirement.
-- Teachers grade essay submissions through Firebase Console; do not invent a separate teacher web application.
 - Android computes streak and reward progression. Keep calculations deterministic and unit-tested.
 
 These are product/architecture decisions, not proof that every integration is currently implemented. Inspect actual code and approved specifications before changing contracts or claiming functionality.
@@ -98,8 +101,9 @@ These are product/architecture decisions, not proof that every integration is cu
 
 ## Data and Firebase security
 
-- Never treat a client-provided UID as authorization.
-- Enforce ownership in Firestore/Storage security rules and in repository query design.
+- Never treat a client-provided UID or Device ID as authorization.
+- Obtain the student UID from the Firebase Auth session, include `owner_uid` on new private documents, and enforce ownership in Firestore Rules and repository queries.
+- App Ck teacher reads require a verified Firebase Auth email and an active `HTVAData/_SYSTEM/TEACHERS/{uid}` record; teacher writes are restricted to grading fields.
 - Keep public learning content separate from user-private records.
 - Do not store private answers, essay content or user data in logs or analytics.
 - No custom backend or Cloud Functions unless explicitly approved.
