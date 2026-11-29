@@ -155,6 +155,7 @@ class ExamAttemptRepository(
             }
             batch.commit()
         }
+        attemptCreationTasks[attemptId] = task
         task.addOnSuccessListener {
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
             historyStore.upsert(saved.copy(syncStatus = "SYNCED"))
@@ -177,6 +178,7 @@ class ExamAttemptRepository(
         val authTask = ensureStudentUid() ?: return null
         return authTask.continueWithTask { authResult ->
             val ownerUid = authResult.result
+            afterAttemptCreated(attemptId) {
             val answerData = hashMapOf<String, Any?>(
                 "question_id" to answer.questionId,
                 "owner_uid" to ownerUid,
@@ -210,6 +212,7 @@ class ExamAttemptRepository(
                 ))
             }
             batch.commit()
+            }
         }
     }
     fun submitAttempt(
@@ -247,6 +250,7 @@ class ExamAttemptRepository(
         val authTask = ensureStudentUid() ?: return null
         val task = authTask.continueWithTask { authResult ->
             val ownerUid = authResult.result
+            afterAttemptCreated(attemptId) {
             val root = database.collection(ROOT_COLLECTION).document(deviceId)
             val batch = database.batch()
             val attempt = root.collection(ATTEMPTS).document(attemptId)
@@ -313,6 +317,7 @@ class ExamAttemptRepository(
                 ))
             }
             batch.commit()
+            }
         }
         task.addOnSuccessListener {
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
