@@ -15,9 +15,9 @@ import com.htanh.appvk.domain.learning.SessionAnswer
 import java.util.Date
 import java.util.UUID
 
-data class CloudAnswerDetail(val questionId: String, val questionType: String, val selectedOptionId: String?, val essayText: String?)
+data class CloudAnswerDetail(val questionId: String, val questionType: String, val questionContent: String, val selectedOptionId: String?, val essayText: String?)
 
-data class CloudEssayDetail(val questionId: String, val answerText: String, val maximumScore: Double, val awardedScore: Double?, val status: String, val teacherFeedback: String?)
+data class CloudEssayDetail(val questionId: String, val questionContent: String, val answerText: String, val maximumScore: Double, val awardedScore: Double?, val status: String, val teacherFeedback: String?)
 
 data class CloudAttemptDetail(
     val attemptId: String,
@@ -347,6 +347,7 @@ class ExamAttemptRepository(
                 CloudAnswerDetail(
                     questionId = answer.getString("question_id").orEmpty(),
                     questionType = answer.getString("question_type").orEmpty(),
+                    questionContent = answer.getString("question_content").orEmpty(),
                     selectedOptionId = answer.getString("selected_option_id"),
                     essayText = answer.getString("essay_text")
                 )
@@ -354,6 +355,7 @@ class ExamAttemptRepository(
             val essays = essaySnapshot.documents.map { essay ->
                 CloudEssayDetail(
                     questionId = essay.getString("question_id").orEmpty(),
+                    questionContent = essay.getString("question_content").orEmpty(),
                     answerText = essay.getString("answer_text").orEmpty(),
                     maximumScore = essay.getDouble("maximum_score") ?: 0.0,
                     awardedScore = essay.getDouble("awarded_score"),
