@@ -299,24 +299,16 @@ class ExamAttemptRepository(
                 "submitted_at" to FieldValue.serverTimestamp(),
                 "auto_submitted" to autoSubmitted,
                 "earned_automatic_score" to result.earnedAutomaticScore,
-                "maximum_score" to result.maximumScore,
                 "correct_count" to result.correctCount,
                 "incorrect_count" to result.incorrectCount,
                 "unanswered_count" to result.unansweredCount,
                 "pending_essay_count" to result.pendingEssayCount,
-                "grading_status" to when {
-                    result.pendingEssayCount > 0 -> "PENDING_REVIEW"
-                    questionTypes.values.any { it == "ESSAY" } -> "NO_SUBMISSIONS"
-                    else -> "GRADED"
-                },
                 "updated_at" to FieldValue.serverTimestamp()
             ))
             if (questionTypes.values.any { it == "ESSAY" }) {
                 batch.update(root.collection(ESSAY_ATTEMPTS).document(attemptId), mapOf(
                     "status" to "SUBMITTED",
                     "submitted_at" to FieldValue.serverTimestamp(),
-                    "grading_status" to if (result.pendingEssayCount > 0) "PENDING_REVIEW" else "NO_SUBMISSIONS",
-                    "pending_submission_count" to result.pendingEssayCount
                 ))
             }
             batch.commit()
