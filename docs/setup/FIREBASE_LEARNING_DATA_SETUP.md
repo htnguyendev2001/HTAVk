@@ -38,3 +38,17 @@ The rules intentionally deny all client reads. The student app writes submission
 - If the network or Firestore write fails, the local history is retained and marked pending. Firestore's offline persistence may complete queued writes when connectivity returns, but the UI must not claim the cloud copy exists until the write is acknowledged.
 - Essay responses use `PENDING_REVIEW`; unanswered essay questions use `NOT_SUBMITTED`.
 - MCQ scores are calculated on the Android client. This is suitable for learning feedback, not anti-cheat or high-stakes examination.
+
+## Authentication and ownership setup (shared HTVA Firebase project)
+
+The student app now uses Firebase Anonymous Authentication. This does not add a visible sign-in screen.
+
+1. In Firebase Console for project `nike-fbbd4`, open Authentication > Sign-in method.
+2. Enable **Anonymous** for HTVA Vk.
+3. Enable **Email/Password** for HTVA Ck teachers.
+4. For each teacher, create an Email/Password user in Authentication, then create a matching Firestore document at `HTVAData/_SYSTEM/TEACHERS/{firebaseUid}` with `role: "TEACHER"` and `status: "ACTIVE"`.
+5. Keep the existing installation `device_id` only as metadata. New Firestore student documents must also include `owner_uid` from the current Firebase Auth session.
+6. Do not automatically attach legacy device-ID-only records to an anonymous UID. Device IDs are not proof of ownership.
+7. Review `docs/security/FIREBASE_AUTH_OWNERSHIP_DESIGN.md` and test `firestore.rules` in the Firebase Emulator Suite before deploying rules to production.
+
+The rules file in the repository does not deploy itself. Production Firestore rules must be deployed separately by an authorized project administrator after the security test matrix passes.
