@@ -122,18 +122,33 @@ service cloud.firestore {
     }
 
     match /HTVAData/{deviceId}/ESSAY_SUBMISSIONS/{submissionId} {
+      function parentAttemptPath() {
+        return /databases/$(database)/documents/HTVAData/$(deviceId)/LEARNING_ATTEMPTS/$(request.resource.data.attempt_id);
+      }
+
+      function ownsInProgressParentAttempt() {
+        return isAnonymousStudent()
+          && exists(parentAttemptPath())
+          && get(parentAttemptPath()).data.owner_uid == request.auth.uid
+          && get(parentAttemptPath()).data.status == "IN_PROGRESS";
+      }
+
       allow get, list: if isActiveTeacher() || ownsResource();
 
       allow create: if ownsIncomingResource()
+        && ownsInProgressParentAttempt()
         && request.resource.data.device_id == deviceId
         && request.resource.data.awarded_score == null
         && request.resource.data.graded_at == null
         && request.resource.data.teacher_feedback == null
         && !request.resource.data.keys().hasAny(["graded_by"])
-        && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"];
+        && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"]
+        && (request.resource.data.status != "PENDING_REVIEW"
+          || (request.resource.data.answer_text is string && request.resource.data.answer_text.size() > 0));
 
       allow update: if (
           ownsResource()
+          && ownsInProgressParentAttempt()
           && resource.data.status == "DRAFT"
           && request.resource.data.owner_uid == resource.data.owner_uid
           && request.resource.data.device_id == deviceId
@@ -141,6 +156,8 @@ service cloud.firestore {
           && request.resource.data.graded_at == null
           && request.resource.data.teacher_feedback == null
           && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"]
+          && (request.resource.data.status != "PENDING_REVIEW"
+            || (request.resource.data.answer_text is string && request.resource.data.answer_text.size() > 0))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "answer_text", "question_content", "maximum_score", "status",
             "submitted_at", "updated_at"
