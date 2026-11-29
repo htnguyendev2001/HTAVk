@@ -64,7 +64,7 @@ class LearningProgressActivity : AppCompatActivity() {
             append(" • ")
             append(
                 if (item.status == "SUBMITTED") {
-                    "Đã nộp: %.2f / %.2f".format(Locale("vi", "VN"), item.earnedScore, item.maximumScore)
+                    "Đã nộp: %.2f / %.2f".format(Locale("vi", "VN"), item.earnedScore + (item.essayAwardedScore ?: 0.0), item.maximumScore)
                 } else {
                     "Đang thực hiện"
                 }
