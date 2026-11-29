@@ -150,6 +150,7 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     const anonymousDb = testEnv.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(anonymousDb, paths.attempt)));
     await assertFails(getDoc(doc(studentDb("student-a"), "HTVAData/legacy-device/LEARNING_ATTEMPTS/legacy-attempt")));
+    await assertFails(getDoc(doc(studentDb("student-a"), paths.legacyEssay)));
   });
 
   it("does not allow students to edit grading fields or self-provision as teachers", async () => {
