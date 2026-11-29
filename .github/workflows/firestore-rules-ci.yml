@@ -27,5 +27,4 @@ jobs:
         working-directory: tests/firestore
         run: npm install
       - name: Run Firestore Emulator security tests
-        working-directory: tests/firestore
-        run: npx firebase-tools emulators:exec --only firestore --project demo-htva-auth "npm test"
+        run: ./tests/firestore/node_modules/.bin/firebase emulators:exec --only firestore --project demo-htva-auth "npm --prefix tests/firestore test"
