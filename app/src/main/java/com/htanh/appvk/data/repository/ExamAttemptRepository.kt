@@ -79,43 +79,50 @@ class ExamAttemptRepository(
         )
 
         val database = firestore ?: return StartedExamAttempt(attemptId, deadline, null)
-        val data = hashMapOf<String, Any?>(
-            "attempt_id" to attemptId,
-            "device_id" to deviceId,
-            "exam_id" to exam.id,
-            "exam_name" to exam.name,
-            "exam_type" to exam.type.name,
-            "status" to "IN_PROGRESS",
-            "started_at" to FieldValue.serverTimestamp(),
-            "started_at_client_ms" to startedAtEpochMillis,
-            "deadline_at" to deadline?.let(::Date),
-            "question_ids" to questionIds,
-            "question_scores" to questionScores,
-            "maximum_score" to exam.totalScore,
-            "grading_status" to if (hasEssay) "PENDING_REVIEW" else "NOT_REQUIRED"
-        )
-        val root = database.collection(ROOT_COLLECTION).document(deviceId)
-        val batch = database.batch()
-        batch.set(root.collection(ATTEMPTS).document(attemptId), data)
-        if (hasEssay) {
-            batch.set(root.collection(ESSAY_ATTEMPTS).document(attemptId), hashMapOf(
+        val authTask = ensureStudentUid() ?: return StartedExamAttempt(attemptId, deadline, null)
+        val task = authTask.continueWithTask { authResult ->
+            val ownerUid = authResult.result
+            val data = hashMapOf<String, Any?>(
                 "attempt_id" to attemptId,
+                "owner_uid" to ownerUid,
                 "device_id" to deviceId,
                 "exam_id" to exam.id,
                 "exam_name" to exam.name,
+                "exam_type" to exam.type.name,
                 "status" to "IN_PROGRESS",
                 "started_at" to FieldValue.serverTimestamp(),
-                "submitted_at" to null,
-                "grading_status" to "NOT_SUBMITTED"
-            ))
+                "started_at_client_ms" to startedAtEpochMillis,
+                "deadline_at" to deadline?.let(::Date),
+                "question_ids" to questionIds,
+                "question_scores" to questionScores,
+                "maximum_score" to exam.totalScore,
+                "grading_status" to if (hasEssay) "PENDING_REVIEW" else "NOT_REQUIRED"
+            )
+            val root = database.collection(ROOT_COLLECTION).document(deviceId)
+            val batch = database.batch()
+            batch.set(root.collection(ATTEMPTS).document(attemptId), data)
+            if (hasEssay) {
+                batch.set(root.collection(ESSAY_ATTEMPTS).document(attemptId), hashMapOf(
+                    "attempt_id" to attemptId,
+                    "owner_uid" to ownerUid,
+                    "device_id" to deviceId,
+                    "exam_id" to exam.id,
+                    "exam_name" to exam.name,
+                    "status" to "IN_PROGRESS",
+                    "started_at" to FieldValue.serverTimestamp(),
+                    "submitted_at" to null,
+                    "grading_status" to "NOT_SUBMITTED"
+                ))
+            }
+            batch.commit()
         }
-        val task = batch.commit()
         task.addOnSuccessListener {
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
             historyStore.upsert(saved.copy(syncStatus = "SYNCED"))
         }
         task.addOnFailureListener {
-            // Keep the local attempt and pending status so the history is not lost.
+            val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnFailureListener
+            historyStore.upsert(saved.copy(syncStatus = "LOCAL_ONLY"))
         }
         return StartedExamAttempt(attemptId, deadline, task)
     }
