@@ -58,7 +58,7 @@ class LearningProgressActivity : AppCompatActivity() {
         append("\n\n")
         if (items.isEmpty()) {
             append(getString(R.string.progress_history_empty))
-            return@buildString
+            append("\n")
         }
         if (cloudItems.isNotEmpty()) {
             append("\n\n")
