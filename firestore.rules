@@ -148,7 +148,7 @@ service cloud.firestore {
         ) || (
           isActiveTeacher()
           && resource.data.status == "PENDING_REVIEW"
-          && request.resource.data.owner_uid == resource.data.owner_uid
+          && request.resource.data.get("owner_uid", null) == resource.data.get("owner_uid", null)
           && request.resource.data.device_id == deviceId
           && request.resource.data.awarded_score is number
           && request.resource.data.awarded_score >= 0
@@ -178,7 +178,7 @@ service cloud.firestore {
         allow create: if isActiveTeacher()
           && exists(parentSubmissionPath())
           && request.resource.data.graded_by == request.auth.uid
-          && request.resource.data.owner_uid == get(parentSubmissionPath()).data.owner_uid
+          && request.resource.data.get("owner_uid", null) == get(parentSubmissionPath()).data.get("owner_uid", null)
           && request.resource.data.attempt_id == get(parentSubmissionPath()).data.attempt_id
           && request.resource.data.awarded_score is number
           && request.resource.data.awarded_score >= 0
