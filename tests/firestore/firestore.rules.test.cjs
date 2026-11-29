@@ -1,0 +1,174 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} = require("@firebase/rules-unit-testing");
+const {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp
+} = require("firebase/firestore");
+
+const PROJECT_ID = "demo-htva-auth";
+let testEnv;
+
+const paths = {
+  attempt: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a",
+  answer: "HTVAData/device-a/LEARNING_ATTEMPTS/attempt-a/ANSWERS/q1",
+  essay: "HTVAData/device-a/ESSAY_SUBMISSIONS/attempt-a_qEssay",
+  teacher: "HTVAData/_SYSTEM/TEACHERS/teacher-active",
+  inactiveTeacher: "HTVAData/_SYSTEM/TEACHERS/teacher-disabled"
+};
+
+before(async () => {
+  const rules = fs.readFileSync(path.resolve(__dirname, "../../firestore.rules"), "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules }
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, paths.attempt), {
+      attempt_id: "attempt-a",
+      owner_uid: "student-a",
+      device_id: "device-a",
+      exam_id: "exam-a",
+      exam_name: "Exam A",
+      status: "SUBMITTED",
+      grading_status: "PENDING_REVIEW",
+      earned_automatic_score: 4,
+      maximum_score: 10
+    });
+    await setDoc(doc(db, paths.answer), {
+      question_id: "q1",
+      owner_uid: "student-a",
+      device_id: "device-a",
+      question_type: "MCQ",
+      selected_option_id: "option-a"
+    });
+    await setDoc(doc(db, paths.essay), {
+      submission_id: "attempt-a_qEssay",
+      attempt_id: "attempt-a",
+      owner_uid: "student-a",
+      device_id: "device-a",
+      exam_id: "exam-a",
+      question_id: "qEssay",
+      answer_text: "Student essay",
+      maximum_score: 6,
+      awarded_score: null,
+      status: "PENDING_REVIEW",
+      graded_at: null,
+      teacher_feedback: null
+    });
+    await setDoc(doc(db, "HTVAData/device-b/LEARNING_ATTEMPTS/attempt-b"), {
+      attempt_id: "attempt-b",
+      owner_uid: "student-b",
+      device_id: "device-b",
+      status: "SUBMITTED"
+    });
+    await setDoc(doc(db, "HTVAData/legacy-device/LEARNING_ATTEMPTS/legacy-attempt"), {
+      attempt_id: "legacy-attempt",
+      device_id: "legacy-device",
+      status: "SUBMITTED"
+    });
+    await setDoc(doc(db, paths.teacher), {
+      role: "TEACHER",
+      status: "ACTIVE",
+      email: "teacher@example.com"
+    });
+    await setDoc(doc(db, paths.inactiveTeacher), {
+      role: "TEACHER",
+      status: "DISABLED"
+    });
+  });
+});
+
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+function studentDb(uid) {
+  return testEnv.authenticatedContext(uid, {
+    firebase: { sign_in_provider: "anonymous" }
+  }).firestore();
+}
+
+function teacherDb(uid = "teacher-active") {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+describe("HTVA Firestore ownership and teacher authorization", () => {
+  it("allows a student to read only their own attempt, answers and essay", async () => {
+    const db = studentDb("student-a");
+    await assertSucceeds(getDoc(doc(db, paths.attempt)));
+    await assertSucceeds(getDoc(doc(db, paths.answer)));
+    await assertSucceeds(getDoc(doc(db, paths.essay)));
+    await assertFails(getDoc(doc(db, "HTVAData/device-b/LEARNING_ATTEMPTS/attempt-b")));
+  });
+
+  it("denies unauthenticated and legacy device-ID-only reads", async () => {
+    const anonymousDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anonymousDb, paths.attempt)));
+    await assertFails(getDoc(doc(studentDb("student-a"), "HTVAData/legacy-device/LEARNING_ATTEMPTS/legacy-attempt")));
+  });
+
+  it("does not allow students to edit grading fields or self-provision as teachers", async () => {
+    const db = studentDb("student-a");
+    await assertFails(updateDoc(doc(db, paths.essay), {
+      awarded_score: 6,
+      status: "GRADED",
+      graded_by: "student-a",
+      graded_at: serverTimestamp(),
+      teacher_feedback: "Fake grade"
+    }));
+    await assertFails(setDoc(doc(db, "HTVAData/_SYSTEM/TEACHERS/student-a"), {
+      role: "TEACHER",
+      status: "ACTIVE"
+    }));
+  });
+
+  it("allows an active teacher to read submissions and grade a pending essay", async () => {
+    const db = teacherDb();
+    await assertSucceeds(getDoc(doc(db, paths.attempt)));
+    await assertSucceeds(getDoc(doc(db, paths.answer)));
+    await assertSucceeds(updateDoc(doc(db, paths.essay), {
+      awarded_score: 5,
+      status: "GRADED",
+      graded_by: "teacher-active",
+      graded_at: serverTimestamp(),
+      teacher_feedback: "Good explanation",
+      updated_at: serverTimestamp()
+    }));
+    await assertSucceeds(setDoc(doc(db, paths.essay + "/GRADING_HISTORY/history-1"), {
+      submission_id: "attempt-a_qEssay",
+      attempt_id: "attempt-a",
+      owner_uid: "student-a",
+      awarded_score: 5,
+      maximum_score: 6,
+      graded_by: "teacher-active",
+      graded_at: serverTimestamp(),
+      teacher_feedback: "Good explanation"
+    }));
+  });
+
+  it("denies access to signed-in users without an active teacher registry entry", async () => {
+    const db = teacherDb("teacher-disabled");
+    await assertFails(getDoc(doc(db, paths.attempt)));
+    await assertFails(getDoc(doc(db, paths.essay)));
+  });
+
+  it("does not allow teachers to modify student answer content", async () => {
+    const db = teacherDb();
+    await assertFails(updateDoc(doc(db, paths.essay), {
+      answer_text: "Tampered answer"
+    }));
+  });
+});
