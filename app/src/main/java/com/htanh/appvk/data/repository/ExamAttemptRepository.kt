@@ -57,6 +57,59 @@ class ExamAttemptRepository(
     private fun essayAttempts() = deviceRoot().collection(ESSAY_ATTEMPTS)
     private fun essaySubmissions() = deviceRoot().collection(ESSAY_SUBMISSIONS)
 
+    suspend fun syncCloudHistory(): List<ExamHistoryItem> {
+        val uid = ensureStudentSession()
+        val root = requireNotNull(firestore) { "Firestore chưa được cấu hình." }
+            .collection(ROOT_COLLECTION).document(uid)
+        val attemptsSnapshot = root.collection(ATTEMPTS).get().await()
+        val essaySnapshot = root.collection(ESSAY_SUBMISSIONS).get().await()
+        val essaysByAttempt = essaySnapshot.documents.groupBy { it.getString("attempt_id").orEmpty() }
+
+        attemptsSnapshot.documents.forEach { document ->
+            val attemptId = document.id
+            val essays = essaysByAttempt[attemptId].orEmpty()
+            val gradedEssays = essays.filter { it.getString("status") == "GRADED" }
+            val essayScore = gradedEssays.sumOf { it.getDouble("awarded_score") ?: 0.0 }
+            val feedback = gradedEssays.mapNotNull { it.getString("teacher_feedback")?.takeIf(String::isNotBlank) }
+                .joinToString("\n")
+            val startedAt = document.getLong("started_at_client_ms")
+                ?: document.getTimestamp("started_at")?.toDate()?.time
+                ?: System.currentTimeMillis()
+            val submittedAt = document.getTimestamp("submitted_at")?.toDate()?.time ?: 0L
+            val status = document.getString("status") ?: "IN_PROGRESS"
+            val pendingEssays = essays.count { it.getString("status") == "PENDING_REVIEW" }
+            val gradingStatus = when {
+                essays.isEmpty() -> "NOT_REQUIRED"
+                pendingEssays > 0 -> "PENDING_REVIEW"
+                gradedEssays.isNotEmpty() -> "GRADED"
+                else -> "NO_SUBMISSIONS"
+            }
+            historyStore.upsert(
+                ExamHistoryItem(
+                    attemptId = attemptId,
+                    examId = document.getString("exam_id").orEmpty(),
+                    examName = document.getString("exam_name").orEmpty(),
+                    sessionType = document.getString("exam_type") ?: "EXAM",
+                    startedAtMillis = startedAt,
+                    submittedAtMillis = submittedAt,
+                    status = status,
+                    syncStatus = "SYNCED",
+                    maximumScore = document.getDouble("maximum_score") ?: 0.0,
+                    earnedScore = document.getDouble("earned_automatic_score") ?: 0.0,
+                    correctCount = (document.getLong("correct_count") ?: 0L).toInt(),
+                    incorrectCount = (document.getLong("incorrect_count") ?: 0L).toInt(),
+                    unansweredCount = (document.getLong("unanswered_count") ?: 0L).toInt(),
+                    pendingEssayCount = pendingEssays,
+                    autoSubmitted = document.getBoolean("auto_submitted") ?: false,
+                    essayAwardedScore = if (gradedEssays.isNotEmpty()) essayScore else null,
+                    essayGradingStatus = gradingStatus,
+                    teacherFeedback = feedback
+                )
+            )
+        }
+        return historyStore.all()
+    }
+
     fun createAttempt(
         exam: LearningExam,
         questionIds: List<String>,
