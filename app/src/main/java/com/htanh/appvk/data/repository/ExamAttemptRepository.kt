@@ -59,7 +59,8 @@ class ExamAttemptRepository(
                 examId = exam.id,
                 examName = exam.name,
                 sessionType = exam.type.name,
-                startedAtMillis = startedAtEpochMillis
+                startedAtMillis = startedAtEpochMillis,
+                syncStatus = if (firestore == null) "LOCAL_ONLY" else "PENDING"
             )
         )
 
@@ -94,7 +95,15 @@ class ExamAttemptRepository(
                 "grading_status" to "NOT_SUBMITTED"
             ))
         }
-        return StartedExamAttempt(attemptId, deadline, batch.commit())
+        val task = batch.commit()
+        task.addOnSuccessListener {
+            val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
+            historyStore.upsert(saved.copy(syncStatus = "SYNCED"))
+        }
+        task.addOnFailureListener {
+            // Keep the local attempt and pending status so the history is not lost.
+        }
+        return StartedExamAttempt(attemptId, deadline, task)
     }
 
     fun saveAnswer(
@@ -150,13 +159,14 @@ class ExamAttemptRepository(
         autoSubmitted: Boolean
     ): Task<Void>? {
         val submittedAt = System.currentTimeMillis()
+        val previous = historyStore.all().firstOrNull { it.attemptId == attemptId }
         historyStore.upsert(
             ExamHistoryItem(
                 attemptId = attemptId,
                 examId = examId,
-                examName = historyStore.all().firstOrNull { it.attemptId == attemptId }?.examName.orEmpty(),
-                sessionType = historyStore.all().firstOrNull { it.attemptId == attemptId }?.sessionType ?: "EXAM",
-                startedAtMillis = historyStore.all().firstOrNull { it.attemptId == attemptId }?.startedAtMillis ?: submittedAt,
+                examName = previous?.examName.orEmpty(),
+                sessionType = previous?.sessionType ?: "EXAM",
+                startedAtMillis = previous?.startedAtMillis ?: submittedAt,
                 submittedAtMillis = submittedAt,
                 status = "SUBMITTED",
                 syncStatus = if (firestore == null) "LOCAL_ONLY" else "PENDING",
