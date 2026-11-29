@@ -134,7 +134,7 @@ service cloud.firestore {
           && request.resource.data.teacher_feedback == null
           && request.resource.data.status in ["DRAFT", "PENDING_REVIEW", "NOT_SUBMITTED"]
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "answer_text", "maximum_score", "status",
+            "answer_text", "question_content", "maximum_score", "status",
             "submitted_at", "updated_at"
           ])
         ) || (
