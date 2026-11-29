@@ -54,7 +54,8 @@ class LearningProgressActivity : AppCompatActivity() {
         items: List<ExamHistoryItem>,
         cloudItems: List<CloudAttemptDetail>
     ): String = buildString {
-        val localItems = items.filter { it.syncStatus != "SYNCED" }
+        val cloudAttemptIds = cloudItems.map { it.attemptId }.toSet()
+        val localItems = items.filter { it.status != "SUBMITTED" || it.attemptId !in cloudAttemptIds }
         append(getString(R.string.progress_history_heading))
         append("\n\n")
         if (localItems.isEmpty() && cloudItems.isEmpty()) {
