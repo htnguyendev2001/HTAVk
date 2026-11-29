@@ -102,7 +102,7 @@ function studentDb(uid) {
 }
 
 function teacherDb(uid = "teacher-active") {
-  return testEnv.authenticatedContext(uid).firestore();
+  return testEnv.authenticatedContext(uid, { email_verified: true }).firestore();
 }
 
 describe("HTVA Firestore ownership and teacher authorization", () => {
