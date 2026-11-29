@@ -139,6 +139,7 @@ service cloud.firestore {
           ])
         ) || (
           isActiveTeacher()
+          && resource.data.status == "PENDING_REVIEW"
           && request.resource.data.owner_uid == resource.data.owner_uid
           && request.resource.data.device_id == deviceId
           && request.resource.data.awarded_score is number
