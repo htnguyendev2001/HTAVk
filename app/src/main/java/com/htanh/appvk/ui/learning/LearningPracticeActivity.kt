@@ -1,6 +1,7 @@
 package com.htanh.appvk.ui.learning
 
 import android.os.Bundle
+import android.util.Log
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -219,10 +220,12 @@ class LearningPracticeActivity : AppCompatActivity() {
                 }.onSuccess { started ->
                     attemptId = started.id
                     deadlineAtEpochMillis = started.deadlineAtEpochMillis ?: deadlineAtEpochMillis
-                    started.persistenceTask?.addOnFailureListener {
+                    started.persistenceTask?.addOnFailureListener { error ->
+                        Log.e(TAG, "Attempt persistence failed", error)
                         Toast.makeText(applicationContext, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
                     }
-                }.onFailure {
+                }.onFailure { error ->
+                    Log.e(TAG, "Attempt initialization failed before Firestore task creation", error)
                     Toast.makeText(this, R.string.exam_attempt_save_failed, Toast.LENGTH_LONG).show()
                 }
             }
@@ -505,6 +508,7 @@ class LearningPracticeActivity : AppCompatActivity() {
         const val EXTRA_TOTAL_SCORE = "com.htanh.appvk.extra.TOTAL_SCORE"
         const val EXTRA_END_AT = "com.htanh.appvk.extra.END_AT"
 
+        private const val TAG = "LearningPractice"
         private const val STATE_ATTEMPT_ID = "attempt_id"
         private const val STATE_DEADLINE = "deadline_at"
         private const val STATE_CURRENT_INDEX = "current_index"
