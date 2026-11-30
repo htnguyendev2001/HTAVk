@@ -72,7 +72,7 @@ service cloud.firestore {
             "status", "submitted_at", "auto_submitted",
             "earned_automatic_score", "correct_count",
             "incorrect_count", "unanswered_count", "pending_essay_count",
-            "updated_at"
+            "auto_submitted", "updated_at"
           ])
         ) || (
           isActiveTeacher()
