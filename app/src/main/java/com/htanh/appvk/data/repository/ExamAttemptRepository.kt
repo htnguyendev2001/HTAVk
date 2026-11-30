@@ -329,8 +329,11 @@ class ExamAttemptRepository(
         if (firestore == null) return emptyList()
         val uid = ensureStudentUid()?.await() ?: return emptyList()
         val database = requireNotNull(firestore)
-        val attemptSnapshot = database.collectionGroup(ATTEMPTS)
-            .whereEqualTo("owner_uid", uid)
+        // Read only the authenticated student's own subcollection. This avoids
+        // collection-group query/rules ambiguity and keeps the UID boundary explicit.
+        val attemptSnapshot = database.collection(ROOT_COLLECTION)
+            .document(uid)
+            .collection(ATTEMPTS)
             .get()
             .await()
         return attemptSnapshot.documents.map { attempt ->
@@ -366,6 +369,7 @@ class ExamAttemptRepository(
             }
             val automaticScore = attempt.getDouble("earned_automatic_score") ?: 0.0
             val gradedEssayScore = essays.filter { it.status == "GRADED" }.sumOf { it.awardedScore ?: 0.0 }
+            val storedFinalScore = attempt.getDouble("earned_final_score")
             val submittedAt = attempt.getTimestamp("submitted_at")?.toDate()?.time
                 ?: attempt.getTimestamp("started_at")?.toDate()?.time ?: 0L
             CloudAttemptDetail(
@@ -382,7 +386,7 @@ class ExamAttemptRepository(
                 submittedAtMillis = submittedAt,
                 automaticScore = automaticScore,
                 maximumScore = attempt.getDouble("maximum_score") ?: 0.0,
-                finalScore = automaticScore + gradedEssayScore,
+                finalScore = storedFinalScore ?: (automaticScore + gradedEssayScore),
                 answers = answers,
                 essays = essays
             )
