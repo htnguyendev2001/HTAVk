@@ -163,6 +163,29 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     }));
   });
 
+  it("allows a student to submit an attempt including the auto_submitted field", async () => {
+    const db = studentDb("student-c");
+    const ownAttempt = doc(db, "HTVAData/student-c/LEARNING_ATTEMPTS/attempt-submit");
+    await setDoc(ownAttempt, {
+      attempt_id: "attempt-submit",
+      owner_uid: "student-c",
+      device_id: "device-c",
+      status: "IN_PROGRESS",
+      grading_status: "NOT_REQUIRED"
+    });
+    await assertSucceeds(updateDoc(ownAttempt, {
+      status: "SUBMITTED",
+      submitted_at: serverTimestamp(),
+      auto_submitted: false,
+      earned_automatic_score: 8,
+      correct_count: 8,
+      incorrect_count: 1,
+      unanswered_count: 1,
+      pending_essay_count: 0,
+      updated_at: serverTimestamp()
+    }));
+  });
+
   it("requires essay submissions to belong to an owned in-progress attempt", async () => {
     const db = studentDb("student-c");
     await setDoc(doc(db, "HTVAData/student-c/LEARNING_ATTEMPTS/attempt-c"), {
