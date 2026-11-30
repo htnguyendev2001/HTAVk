@@ -15,7 +15,6 @@
         android:title="Lịch sử học tập"
         android:titleTextColor="@color/white"
         android:navigationIcon="@drawable/ic_arrow_back_24"
-        android:navigationIconTint="@color/white"
         android:navigationContentDescription="@string/learning_back" />
 
     <ScrollView
