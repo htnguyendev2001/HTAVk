@@ -2,6 +2,7 @@ package com.htanh.appvk.data.repository
 
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
+import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -159,7 +160,8 @@ class ExamAttemptRepository(
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnSuccessListener
             historyStore.upsert(saved.copy(syncStatus = "SYNCED"))
         }
-        task.addOnFailureListener {
+        task.addOnFailureListener { error ->
+            Log.e(TAG, "createAttempt failed (examId=${exam.id}, hasEssay=${hasEssay})", error)
             val saved = historyStore.all().firstOrNull { it.attemptId == attemptId } ?: return@addOnFailureListener
             historyStore.upsert(saved.copy(syncStatus = "LOCAL_ONLY"))
         }
@@ -393,6 +395,7 @@ class ExamAttemptRepository(
         const val ESSAY_ATTEMPTS = "ESSAY_ATTEMPTS"
         const val ESSAY_SUBMISSIONS = "ESSAY_SUBMISSIONS"
         const val ANSWERS = "ANSWERS"
+        private const val TAG = "ExamAttemptRepository"
         private const val IDENTITY_PREFERENCES = "htavk_device_identity"
         private const val KEY_DEVICE_ID = "device_id"
     }
