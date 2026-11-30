@@ -1,6 +1,7 @@
 package com.htanh.appvk.ui.learning
 
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -45,9 +46,19 @@ class LearningProgressActivity : AppCompatActivity() {
             }
         }
         lifecycleScope.launch {
-            cloudHistory = runCatching { app.examAttemptRepository.loadOwnCloudHistory() }.getOrDefault(emptyList())
+            val historyResult = runCatching { app.examAttemptRepository.loadOwnCloudHistory() }
+            cloudHistory = historyResult.getOrDefault(emptyList())
             notice.text = buildHistoryText(app.examHistoryStore.all(), cloudHistory)
+            historyResult.exceptionOrNull()?.let { error ->
+                Log.e(TAG, "Unable to load student's cloud exam history", error)
+                notice.append("\n\nKhông thể tải lịch sử từ máy chủ. Vui lòng kiểm tra kết nối và thử mở lại màn hình.\n")
+                notice.append("Chi tiết kỹ thuật: " + (error.localizedMessage ?: error.javaClass.simpleName))
+            }
         }
+    }
+
+    companion object {
+        private const val TAG = "LearningProgress"
     }
 
     private fun buildHistoryText(
