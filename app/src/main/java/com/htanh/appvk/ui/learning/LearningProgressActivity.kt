@@ -156,7 +156,7 @@ class LearningProgressActivity : AppCompatActivity() {
             text(item.examName.ifBlank { item.examId }, 17, Color.rgb(23, 32, 51), true)
             text(dateFormat.format(Date(item.submittedAtMillis)), 12, Color.rgb(102, 112, 133))
             row {
-                text(scoreLabel, 14, if (graded) Color.rgb(22, 128, 60) else Color.rgb(180, 83, 9), true, ModifierWeight(1f))
+                text(scoreLabel, 14, if (graded) Color.rgb(22, 128, 60) else Color.rgb(180, 83, 9), true, 1f)
                 text(if (graded) "ĐÃ CHẤM" else "CHỜ CHẤM", 10, if (graded) Color.rgb(22, 128, 60) else Color.rgb(180, 83, 9), true)
             }
             text("Nhấn để xem chi tiết  →", 12, Color.rgb(102, 112, 133))
@@ -258,7 +258,6 @@ class LearningProgressActivity : AppCompatActivity() {
         }
     }
 
-    private data class ModifierWeight(val value: Float)
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object { private const val TAG = "LearningProgress" }
