@@ -61,11 +61,6 @@ class LearningProgressActivity : AppCompatActivity() {
 
         val app = application as HtavkApplication
         lifecycleScope.launch {
-            app.learningContentRepository.observeCatalog().collect { catalog ->
-                summaryText.text = "KHO HỌC TẬP  •  ${catalog.subjects.count { it.isActive }} môn học  •  ${catalog.chapters.count { it.isActive }} chương  •  ${catalog.topics.count { it.isActive }} chủ đề"
-            }
-        }
-        lifecycleScope.launch {
             statusText.text = "Đang tải lịch sử bài làm…"
             val result = runCatching { app.examAttemptRepository.loadOwnCloudHistory() }
             cloudHistory = result.getOrDefault(emptyList())
@@ -76,8 +71,15 @@ class LearningProgressActivity : AppCompatActivity() {
             } ?: run {
                 statusText.text = if (cloudHistory.isEmpty() && localHistory.isEmpty()) "Chưa có bài làm nào. Khi hoàn thành bài kiểm tra, lịch sử sẽ xuất hiện tại đây." else ""
             }
+            updateSummary()
             renderHistory()
         }
+    }
+
+    private fun updateSummary() {
+        val graded = cloudHistory.count { it.gradingStatus == "GRADED" || it.gradingStatus == "NOT_REQUIRED" || it.gradingStatus == "NO_SUBMISSIONS" }
+        val pending = cloudHistory.size - graded
+        summaryText.text = "${cloudHistory.size + localHistory.size} lượt làm bài  •  ${graded} đã có kết quả  •  ${pending} chờ chấm"
     }
 
     private fun setupFilters() {
@@ -159,7 +161,7 @@ class LearningProgressActivity : AppCompatActivity() {
                 text(scoreLabel, 14, if (graded) Color.rgb(22, 128, 60) else Color.rgb(180, 83, 9), true, 1f)
                 text(if (graded) "ĐÃ CHẤM" else "CHỜ CHẤM", 10, if (graded) Color.rgb(22, 128, 60) else Color.rgb(180, 83, 9), true)
             }
-            text("Nhấn để xem chi tiết  →", 12, Color.rgb(102, 112, 133))
+            text(if (item.status == "SUBMITTED") "Đã nộp bài  •  Nhấn để xem chi tiết →" else "Đang thực hiện  •  Nhấn để xem chi tiết →", 12, Color.rgb(102, 112, 133))
         }.apply { setOnClickListener { showCloudDetail(item) } }
     }
 
