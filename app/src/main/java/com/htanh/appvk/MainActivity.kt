@@ -7,6 +7,8 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import android.widget.TextView
 import com.htanh.appvk.HtavkApplication
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.htanh.appvk.ui.applySystemBarInsets
 import com.htanh.appvk.ui.learning.LearningActivity
 import com.htanh.appvk.ui.learning.LearningProgressActivity
@@ -43,7 +45,10 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        renderStudyStreak()
+        lifecycleScope.launch {
+            runCatching { (application as HtavkApplication).studyStreakRepository.refreshFromCloud() }
+            renderStudyStreak()
+        }
     }
 
     private fun renderStudyStreak() {
