@@ -15,7 +15,7 @@ data class StudyStreakSummary(
     val todaySeconds: Long,
     val currentStreak: Int,
     val longestStreak: Int,
-    val goalSeconds: Long = DAILY_GOAL_SECONDS
+    val goalSeconds: Long = 10_800L
 ) {
     val progress: Float get() = (todaySeconds.toFloat() / goalSeconds).coerceIn(0f, 1f)
     val goalReached: Boolean get() = todaySeconds >= goalSeconds
