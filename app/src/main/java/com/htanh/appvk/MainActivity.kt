@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
+import android.widget.TextView
+import com.htanh.appvk.HtavkApplication
 import com.htanh.appvk.ui.applySystemBarInsets
 import com.htanh.appvk.ui.learning.LearningActivity
 import com.htanh.appvk.ui.learning.LearningProgressActivity
@@ -14,6 +16,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         applySystemBarInsets(findViewById(R.id.mainRoot))
+
+        renderStudyStreak()
 
         findViewById<MaterialButton>(R.id.btnOpenLearning).setOnClickListener {
             startActivity(Intent(this, LearningActivity::class.java))
