@@ -184,7 +184,7 @@ class LearningPracticeActivity : AppCompatActivity() {
         super.onResume()
         lastStudyInteractionAt = 0L
         lastStudyTickAt = System.currentTimeMillis()
-        startStudyTracking()
+        if (isLearningSession) startStudyTracking()
     }
 
     override fun onPause() {
