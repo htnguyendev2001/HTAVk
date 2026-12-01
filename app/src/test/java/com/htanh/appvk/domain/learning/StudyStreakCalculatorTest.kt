@@ -37,7 +37,7 @@ class StudyStreakCalculatorTest {
 
     @Test
     fun invalidDatesAreIgnored() {
-        assertEquals(1, StudyStreakCalculator.longestStreak(
+        assertEquals(2, StudyStreakCalculator.longestStreak(
             setOf("2026-11-30", "not-a-date", "2026-12-01")
         ))
     }
