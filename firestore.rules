@@ -214,6 +214,37 @@ service cloud.firestore {
       }
     }
 
+    // Student study-time aggregates are writable only by their anonymous owner.
+    match /HTVAData/{studentUid}/STUDY_DAYS/{dayId} {
+      allow get, list: if isActiveTeacher()
+        || (isAnonymousStudent() && request.auth.uid == studentUid
+          && resource.data.owner_uid == request.auth.uid);
+
+      allow create: if isAnonymousStudent()
+        && request.auth.uid == studentUid
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.date == dayId
+        && request.resource.data.active_seconds is int
+        && request.resource.data.active_seconds >= 0
+        && request.resource.data.active_seconds <= 86400
+        && request.resource.data.goal_seconds == 10800;
+
+      allow update: if isAnonymousStudent()
+        && request.auth.uid == studentUid
+        && resource.data.owner_uid == request.auth.uid
+        && request.resource.data.owner_uid == resource.data.owner_uid
+        && request.resource.data.date == dayId
+        && request.resource.data.active_seconds is int
+        && request.resource.data.active_seconds >= resource.data.active_seconds
+        && request.resource.data.active_seconds <= 86400
+        && request.resource.data.goal_seconds == 10800
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "active_seconds", "goal_seconds", "updated_at", "date", "owner_uid"
+        ]);
+
+      allow delete: if false;
+    }
+
     // Recursive match is required for Firestore collection-group queries.
     // Teacher inbox queries are allowed for active teachers; student queries
     // must constrain owner_uid so every possible result belongs to the caller.
