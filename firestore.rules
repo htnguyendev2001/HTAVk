@@ -252,6 +252,12 @@ service cloud.firestore {
       allow list: if isActiveTeacher() || ownsResource();
     }
 
+    // Collection-group dashboard query used by App Ck teachers.
+    // Students may only query their own records with an owner_uid filter.
+    match /{path=**}/STUDY_DAYS/{dayId} {
+      allow list: if isActiveTeacher() || ownsResource();
+    }
+
     // Legacy documents without a trusted owner_uid remain teacher-readable only.
     // Owner-tagged legacy documents remain visible only to the matching UID.
     match /{document=**} {
