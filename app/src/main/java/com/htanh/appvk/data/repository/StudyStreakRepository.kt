@@ -6,7 +6,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -47,30 +46,8 @@ class StudyStreakRepository(
             .mapNotNull { it.removePrefix(PREFIX).takeIf { date -> date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } }
             .filter { prefs.getLong(key(it), 0L) >= DAILY_GOAL_SECONDS }
             .toSet()
-        var streak = 0
-        val cursor = Calendar.getInstance()
-        if (today !in days) cursor.add(Calendar.DAY_OF_YEAR, -1)
-        while (true) {
-            val date = dateFormat.format(cursor.time)
-            if (date !in days) break
-            streak++
-            cursor.add(Calendar.DAY_OF_YEAR, -1)
-        }
-        var longest = 0
-        var run = 0
-        val sorted = days.sorted()
-        var previous: Calendar? = null
-        for (date in sorted) {
-            val current = Calendar.getInstance().apply { time = dateFormat.parse(date) ?: Date() }
-            val prior = previous
-            if (prior != null) {
-                val expected = (prior.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-                if (dateFormat.format(expected.time) != date) run = 0
-            }
-            run++
-            longest = maxOf(longest, run)
-            previous = current
-        }
+        val streak = com.htanh.appvk.domain.learning.StudyStreakCalculator.currentStreak(today, days)
+        val longest = com.htanh.appvk.domain.learning.StudyStreakCalculator.longestStreak(days)
         return StudyStreakSummary(todaySeconds, streak, longest)
     }
 
