@@ -80,8 +80,19 @@ class StudyStreakRepository(
         val snapshot = db.collection(ROOT).document(uid).collection(STUDY_DAYS).get().await()
         snapshot.documents.forEach { doc ->
             val seconds = doc.getLong("active_seconds") ?: return@forEach
+            if (!doc.id.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return@forEach
             val local = prefs.getLong(key(doc.id), 0L)
             if (seconds > local) prefs.edit().putLong(key(doc.id), seconds).apply()
+        }
+
+        // Retry local aggregates that may have been recorded before anonymous auth
+        // was ready or while the device was offline.
+        prefs.all.keys.filter { it.startsWith(PREFIX) }.forEach { storedKey ->
+            val day = storedKey.removePrefix(PREFIX)
+            val seconds = prefs.getLong(storedKey, 0L)
+            if (day.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && seconds > 0L) {
+                syncDay(day, seconds)
+            }
         }
     }
 
