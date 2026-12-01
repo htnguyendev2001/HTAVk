@@ -72,6 +72,9 @@ class LearningPracticeActivity : AppCompatActivity() {
     private var timerJob: Job? = null
     private var sessionInitialized = false
     private var sessionSubmitted = false
+    private var lastStudyInteractionAt = 0L
+    private var lastStudyTickAt = 0L
+    private var studyTrackingJob: Job? = null
 
     private val sessionType: String get() = intent.getStringExtra(EXTRA_SESSION_TYPE).orEmpty()
     private val isExam: Boolean get() = sessionType == "EXAM"
@@ -177,9 +180,48 @@ class LearningPracticeActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        lastStudyInteractionAt = 0L
+        lastStudyTickAt = System.currentTimeMillis()
+        if (isLearningSession) startStudyTracking()
+    }
+
     override fun onPause() {
+        flushStudyTime()
+        studyTrackingJob?.cancel()
+        studyTrackingJob = null
         saveCurrentDraft()
         super.onPause()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        val now = System.currentTimeMillis()
+        if (lastStudyInteractionAt == 0L || now - lastStudyInteractionAt > STUDY_IDLE_TIMEOUT_MS) {
+            lastStudyTickAt = now
+        }
+        lastStudyInteractionAt = now
+    }
+
+    private fun startStudyTracking() {
+        studyTrackingJob?.cancel()
+        studyTrackingJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(STUDY_HEARTBEAT_MS)
+                flushStudyTime()
+            }
+        }
+    }
+
+    private fun flushStudyTime() {
+        val now = System.currentTimeMillis()
+        val lastInteraction = lastStudyInteractionAt
+        val from = lastStudyTickAt
+        lastStudyTickAt = now
+        if (lastInteraction <= 0L || now - lastInteraction > STUDY_IDLE_TIMEOUT_MS || from <= 0L) return
+        val seconds = ((now - from).coerceAtMost(STUDY_HEARTBEAT_MS) / 1_000L)
+        if (seconds > 0L) (application as HtavkApplication).studyStreakRepository.recordActiveSeconds(seconds)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -509,6 +551,8 @@ class LearningPracticeActivity : AppCompatActivity() {
         const val EXTRA_END_AT = "com.htanh.appvk.extra.END_AT"
 
         private const val TAG = "LearningPractice"
+        private const val STUDY_HEARTBEAT_MS = 30_000L
+        private const val STUDY_IDLE_TIMEOUT_MS = 60_000L
         private const val STATE_ATTEMPT_ID = "attempt_id"
         private const val STATE_DEADLINE = "deadline_at"
         private const val STATE_CURRENT_INDEX = "current_index"

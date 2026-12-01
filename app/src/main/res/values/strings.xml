@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">HTVA Vk</string>
+    <string name="study_streak_title">🔥 Chuỗi ngày học tập</string>
+    <string name="study_streak_summary">Hôm nay: %1$d/180 phút • Chuỗi hiện tại: %2$d ngày • Kỷ lục: %3$d ngày</string>
+    <string name="study_streak_progress">Hoàn thành %1$d%% mục tiêu • Còn %2$d phút để điểm danh hôm nay</string>
     <string name="home_eyebrow">HTVA Vk • HỌC TẬP MỖI NGÀY</string>
     <string name="home_title">Chào mừng bạn trở lại!</string>
     <string name="home_description">Mỗi ngày một chút tiến bộ. Cùng xây dựng thói quen học tập và chinh phục mục tiêu của bạn.</string>

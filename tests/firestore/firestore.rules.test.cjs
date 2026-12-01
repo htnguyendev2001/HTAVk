@@ -111,6 +111,18 @@ beforeEach(async () => {
       role: "TEACHER",
       status: "DISABLED"
     });
+    await setDoc(doc(db, "HTVAData/student-a/STUDY_DAYS/2026-12-01"), {
+      owner_uid: "student-a",
+      date: "2026-12-01",
+      active_seconds: 10800,
+      goal_seconds: 10800
+    });
+    await setDoc(doc(db, "HTVAData/student-b/STUDY_DAYS/2026-12-01"), {
+      owner_uid: "student-b",
+      date: "2026-12-01",
+      active_seconds: 3600,
+      goal_seconds: 10800
+    });
   });
 });
 
@@ -222,6 +234,19 @@ describe("HTVA Firestore ownership and teacher authorization", () => {
     const ownQuery = query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("owner_uid", "==", "student-a"));
     await assertSucceeds(getDocs(ownQuery));
     await assertFails(getDocs(query(collectionGroup(student, "LEARNING_ATTEMPTS"), where("status", "==", "SUBMITTED"))));
+  });
+
+  it("allows active teachers to query study days while students remain owner-scoped", async () => {
+    const teacher = teacherDb();
+    const teacherQuery = query(collectionGroup(teacher, "STUDY_DAYS"));
+    const teacherResults = await assertSucceeds(getDocs(teacherQuery));
+    if (teacherResults.size !== 2) throw new Error("Expected study-day records for both students.");
+
+    const student = studentDb("student-a");
+    const ownQuery = query(collectionGroup(student, "STUDY_DAYS"), where("owner_uid", "==", "student-a"));
+    const ownResults = await assertSucceeds(getDocs(ownQuery));
+    if (ownResults.size !== 1) throw new Error("Expected only the student's own study-day record.");
+    await assertFails(getDocs(query(collectionGroup(student, "STUDY_DAYS"))));
   });
 
   it("does not allow students to edit grading fields or self-provision as teachers", async () => {
