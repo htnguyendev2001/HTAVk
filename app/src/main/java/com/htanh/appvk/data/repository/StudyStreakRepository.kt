@@ -100,7 +100,13 @@ class StudyStreakRepository(
             ))
     }
 
-    private fun ensureUid(): String? = auth?.currentUser?.takeIf { it.isAnonymous }?.uid
+    private suspend fun ensureUid(): String? {
+        val firebaseAuth = auth ?: return null
+        firebaseAuth.currentUser?.let { current ->
+            return current.uid.takeIf { current.isAnonymous }
+        }
+        return runCatching { firebaseAuth.signInAnonymously().await().user?.uid }.getOrNull()
+    }
 
     private fun key(day: String) = PREFIX + day
 
