@@ -41,4 +41,18 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, LearningProgressActivity::class.java))
         }
     }
+    override fun onResume() {
+        super.onResume()
+        renderStudyStreak()
+    }
+
+    private fun renderStudyStreak() {
+        val summary = (application as HtavkApplication).studyStreakRepository.summary()
+        val minutes = summary.todaySeconds / 60L
+        findViewById<TextView>(R.id.tvStudyStreakSummary).text =
+            getString(R.string.study_streak_summary, minutes, summary.currentStreak, summary.longestStreak)
+        findViewById<TextView>(R.id.tvStudyStreakProgress).text =
+            getString(R.string.study_streak_progress, (summary.progress * 100).toInt(), 180 - minutes.coerceAtMost(180))
+    }
 }
+
