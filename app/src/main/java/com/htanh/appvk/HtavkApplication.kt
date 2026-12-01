@@ -11,6 +11,7 @@ import com.htanh.appvk.data.repository.ExamAttemptRepository
 import com.htanh.appvk.data.repository.ExamHistoryStore
 import com.htanh.appvk.data.repository.LearningContentRepository
 import com.htanh.appvk.data.repository.LearningContentRepositoryImpl
+import com.htanh.appvk.data.repository.StudyStreakRepository
 
 class HtavkApplication : Application() {
     lateinit var learningContentRepository: LearningContentRepository
@@ -20,6 +21,9 @@ class HtavkApplication : Application() {
         private set
 
     lateinit var examAttemptRepository: ExamAttemptRepository
+        private set
+
+    lateinit var studyStreakRepository: StudyStreakRepository
         private set
 
     override fun onCreate() {
@@ -46,6 +50,7 @@ class HtavkApplication : Application() {
         } else {
             null
         }
+        studyStreakRepository = StudyStreakRepository(applicationContext, firebaseAuth, firestore)
         examAttemptRepository = ExamAttemptRepository(
             context = applicationContext,
             firestore = firestore,
