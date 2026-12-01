@@ -85,7 +85,7 @@ service cloud.firestore {
           ])
         );
 
-      allow delete: if false;
+      allow delete: if isActiveTeacher() && resource.data.status == "SUBMITTED";
 
       match /ANSWERS/{questionId} {
         function ownsParentAttempt() {
@@ -106,7 +106,7 @@ service cloud.firestore {
           && request.resource.data.device_id == get(/databases/$(database)/documents/HTVAData/$(studentUid)/LEARNING_ATTEMPTS/$(attemptId)).data.device_id
           && request.resource.data.question_id == questionId;
 
-        allow delete: if false;
+        allow delete: if isActiveTeacher();
       }
     }
 
@@ -126,7 +126,7 @@ service cloud.firestore {
           "status", "submitted_at"
         ]);
 
-      allow delete: if false;
+      allow delete: if isActiveTeacher() && resource.data.status == "SUBMITTED";
     }
 
     match /HTVAData/{studentUid}/ESSAY_SUBMISSIONS/{submissionId} {
@@ -189,7 +189,7 @@ service cloud.firestore {
           ])
         );
 
-      allow delete: if false;
+      allow delete: if isActiveTeacher();
 
       match /GRADING_HISTORY/{historyId} {
         allow get, list: if isActiveTeacher()
@@ -210,7 +210,8 @@ service cloud.firestore {
           && request.resource.data.awarded_score <= get(parentSubmissionPath()).data.maximum_score
           && request.resource.data.graded_at is timestamp;
 
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isActiveTeacher();
       }
     }
 
